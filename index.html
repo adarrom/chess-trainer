@@ -315,7 +315,12 @@ const rich = s => esc(s).replace(/\[E\]/g, '<span class="tag">Engine</span>').re
 const VID = 100000;
 const vids = c => c.videos && c.videos.length ? c.videos : (c.video ? [{url: c.video, author: c.author, title: c.videoTitle}] : []);
 const fmtT = t => { const s = t % VID; return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-function srcName(c, t) { const v = vids(c)[Math.floor(t / VID)] || {}; return esc(/tiktok/.test(v.url) ? 'TikTok' : /youtu/.test(v.url) ? 'YouTube' : 'video ' + (Math.floor(t / VID) + 1)); }
+function srcName(c, t) {
+  const all = vids(c), k = Math.floor(t / VID), kind = v => /tiktok/.test(v.url) ? 'TikTok' : /youtu/.test(v.url) ? 'YouTube' : 'Video';
+  if (!all[k]) return '';
+  const same = all.filter(v => kind(v) === kind(all[k]));
+  return esc(kind(all[k]) + (same.length > 1 ? ' ' + (same.indexOf(all[k]) + 1) : ''));
+}
 function watch(c, t) {
   const v = t === null || t === undefined ? null : vids(c)[Math.floor(t / VID)];
   if (!v || !/^https:\/\//.test(v.url || '')) return '';
