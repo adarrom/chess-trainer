@@ -118,6 +118,7 @@ button svg,.ic{width:18px;height:18px;flex:none}
 .bubble .watch{color:var(--link);font-weight:700;font-size:13px;white-space:nowrap;margin-left:4px}
 .bubble .tag{display:inline-block;font-weight:800;font-size:11.5px;line-height:1;padding:3px 5px;border-radius:4px;margin-right:4px;vertical-align:1px;background:var(--bubInk);color:var(--bub)}
 .bubble .tag.f{background:#d83b3b;color:#fff}
+.watch .vsrc{font-size:.85em;opacity:.7;font-weight:700}
 .ask{position:sticky;bottom:0;background:var(--bub);padding:2px 0 11px;font-weight:800;font-size:16px;line-height:1.3}
 .ask .try{min-height:34px;padding:6px 14px;font-size:13.5px}
 .ask.bad{color:#d1342f}
@@ -305,15 +306,21 @@ const moveText = ns => ns.map((n, i) => n.ply % 2 ? `${Math.ceil(n.ply / 2)}. ${
 function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return 'l' + h.toString(36); }
 function clean(c) {
   let t = null;
-  const grab = (m, a, b) => { if (t === null) t = +a * 60 + +b; return ''; };
-  c = (c || '').replace(/\[B (\d+):(\d{2})\]/g, grab).replace(/\[N (\d+):(\d{2})\]/g, grab).replace(/\[N\]/g, '');
+  /* a time is seconds + VID * (video number - 1): [B 0:25 v2] is 0:25 in the course's second video */
+  const grab = (m, k, a, b, v) => { if (t === null) t = +a * 60 + +b + VID * ((+v || 1) - 1); return ''; };
+  c = (c || '').replace(/\[([BN]) (\d+):(\d{2})(?: v(\d+))?\]/g, grab).replace(/\[N\]/g, '');
   return {text: c.replace(/\s+/g, ' ').replace(/^[\s.,;:]+/, '').trim(), t};
 }
 const rich = s => esc(s).replace(/\[E\]/g, '<span class="tag">Engine</span>').replace(/FLAG(?: \(([^)]*)\))?:?/g, '<span class="tag f">Note</span>');
-const fmtT = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+const VID = 100000;
+const vids = c => c.videos && c.videos.length ? c.videos : (c.video ? [{url: c.video, author: c.author, title: c.videoTitle}] : []);
+const fmtT = t => { const s = t % VID; return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function srcName(c, t) { const v = vids(c)[Math.floor(t / VID)] || {}; return esc(/tiktok/.test(v.url) ? 'TikTok' : /youtu/.test(v.url) ? 'YouTube' : 'video ' + (Math.floor(t / VID) + 1)); }
 function watch(c, t) {
-  if (t === null || t === undefined || !/^https:\/\//.test(c.video || '')) return '';
-  return `<a class="watch" target="_blank" rel="noopener" href="${esc(c.video + (c.video.includes('?') ? '&' : '?') + 't=' + t)}">▶ ${fmtT(t)}</a>`;
+  const v = t === null || t === undefined ? null : vids(c)[Math.floor(t / VID)];
+  if (!v || !/^https:\/\//.test(v.url || '')) return '';
+  const tag = vids(c).length > 1 ? ` <span class="vsrc">${srcName(c, t)}</span>` : '';
+  return `<a class="watch" target="_blank" rel="noopener" href="${esc(v.url + (v.url.includes('?') ? '&' : '?') + 't=' + (t % VID))}">▶ ${fmtT(t)}${tag}</a>`;
 }
 function buildLines(root, side, essList) {
   const ess = essList && essList.length ? new Set(essList) : null;
@@ -710,7 +717,7 @@ function linePicker() {
     p.onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; closeLayer(); T.q = C.quizzes.map((_, i) => i); T.qi = +b.dataset.p; startItem(); };
     return;
   }
-  const row = (l, arch) => swRow(`<button class="it ${T && T.L === l ? 'cur' : ''}" data-l="${l.i}" title="${esc(l.text)}"><span class="n">${arch ? '' : '#' + num(l)}</span><span class="tx">${esc(l.short)}</span><span class="tm">${l.t !== null ? fmtT(l.t) : ''}</span>${!arch && stat(C, l) === 'due' ? '<span class="due">due</span>' : '<span></span>'}<span style="--lv:${LV[level(C, l)][1]}" title="${LV[level(C, l)][0]}">${arch ? '' : ring(level(C, l))}</span></button>`,
+  const row = (l, arch) => swRow(`<button class="it ${T && T.L === l ? 'cur' : ''}" data-l="${l.i}" title="${esc(l.text)}"><span class="n">${arch ? '' : '#' + num(l)}</span><span class="tx">${esc(l.short)}</span><span class="tm">${l.t !== null ? fmtT(l.t) + (l.t >= VID ? ' <small>' + srcName(C, l.t) + '</small>' : '') : ''}</span>${!arch && stat(C, l) === 'due' ? '<span class="due">due</span>' : '<span></span>'}<span style="--lv:${LV[level(C, l)][1]}" title="${LV[level(C, l)][0]}">${arch ? '' : ring(level(C, l))}</span></button>`,
     arch ? `${ICON.restore}Restore` : `${ICON.archive}Archive`, arch ? `${ICON.restore}Restore` : `Archive${ICON.archive}`, `data-k="${l.i}"`,
     `<button class="swbtn ${arch ? 'keep' : ''}" data-tog="${l.i}" aria-label="${arch ? 'Restore' : 'Archive'} line">${arch ? 'Restore' : ICON.archive}</button>`, arch ? 'arch' : '');
   const draw = () => {
@@ -789,7 +796,7 @@ function md(s) {
 }
 function about() {
   layer.innerHTML = `<div class="veil" id="veil"></div><div class="modal notes" role="dialog" aria-modal="true"><h2>${esc(C.title)}</h2>
-    <p class="meta">${esc(C.author || '')}${C.videoTitle ? ': ' : ''}${/^https:\/\//.test(C.video) ? `<a href="${esc(C.video)}" target="_blank" rel="noopener">${esc(C.videoTitle || 'watch on YouTube')}</a>` : esc(C.videoTitle)}</p>
+    ${vids(C).length ? vids(C).map(v => `<p class="meta">${esc(v.author || '')}${v.title ? ': ' : ''}<a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.title || 'watch the video')}</a></p>`).join('') : `<p class="meta">${esc(C.author || '')}${C.videoTitle ? ': ' + esc(C.videoTitle) : ''}</p>`}
     ${md(C.notes || '')}<button class="pri wide" id="m-close">Close</button></div>`;
   $('#veil').onclick = closeLayer; $('#m-close').onclick = closeLayer;
 }
@@ -863,7 +870,7 @@ function startLine(L) {
   setPick();
   T.onUser = lineMove; T.hintFn = lineHint;
   const first = M === 'learn' && !Object.keys(prog(C).lines).length && T.qi === 0;
-  if (M === 'learn') T.intro = (first ? `<p>Welcome! ${C.video ? `This course follows ${esc(C.author || 'the coach')}'s video${C.videoTitle ? ` <b>${esc(C.videoTitle)}</b>` : ''}. ` : ''}You play ${C.side === 'w' ? 'White' : 'Black'}. ${C.video ? 'I\'ll explain each move, you play it' : 'Play each move'}, and the opponent replies by itself.</p>` : '') +
+  if (M === 'learn') T.intro = (first ? `<p>Welcome! ${vids(C).length > 1 ? `This course combines ${vids(C).length} videos: ${vids(C).map(v => `<b>${esc(v.title || v.author)}</b>`).join(' and ')}. ` : C.video ? `This course follows ${esc(C.author || 'the coach')}'s video${C.videoTitle ? ` <b>${esc(C.videoTitle)}</b>` : ''}. ` : ''}You play ${C.side === 'w' ? 'White' : 'Black'}. ${C.video ? 'I\'ll explain each move, you play it' : 'Play each move'}, and the opponent replies by itself.</p>` : '') +
     `<p><b>Line ${num(L)} · ${esc(L.short.length > 60 ? L.section : L.short)}</b>${L.t !== null ? ` <span class="dim">shown in the video at</span>${watch(C, L.t)}` : ''}</p>${L.s === 0 && L.secNote ? `<p>${rich(L.secNote)}</p>` : ''}`;
   else T.intro = `<p><b>${MODES[M]} · Line ${num(L)}</b>${L.t !== null ? watch(C, L.t) : ''}</p><p class="dim">Play the course moves from memory.${M === 'time' ? ' You have 10 seconds per move.' : ''}</p>`;
   drawBoard(); setLineProg(0); autoPlay();
