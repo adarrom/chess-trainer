@@ -60,7 +60,15 @@ button svg,.ic{width:18px;height:18px;flex:none}
 .skins button{min-height:36px;padding:6px 12px}
 .skins button.on{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
 .search{display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap}
-.search input{flex:1;min-width:220px;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 16px}
+.search{flex-wrap:nowrap;align-items:stretch}
+.fbtn{position:relative;flex:none;display:flex;align-items:center;justify-content:center;width:48px;padding:0;border-radius:var(--r);color:var(--mute);background:var(--panel);border:1px solid var(--line)}
+.fbtn svg{width:22px;height:22px}.fbtn.open{color:var(--ink);border-color:var(--ink)}
+.fbtn.on::after{content:"";position:absolute;top:7px;right:7px;width:8px;height:8px;border-radius:50%;background:var(--acc,#e5a50a);box-shadow:0 0 0 2px var(--panel)}
+.fpanel{display:flex;align-items:center;gap:10px;margin:-12px 0 22px;flex-wrap:wrap}.fpanel>span{color:var(--mute);font-weight:700;font-size:14px}
+.fseg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
+.fseg button{border:0;background:transparent;color:var(--mute);font:inherit;font-weight:700;font-size:14px;padding:7px 16px;border-radius:999px;min-height:0}
+.fseg button.on{background:var(--ink);color:var(--bg)}
+.search input{min-width:0!important;flex:1;min-width:220px;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:10px}
 .card{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:14px;padding:10px 14px 10px 10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);cursor:pointer;min-height:84px}
 .card:hover{border-color:var(--mute)}
@@ -253,8 +261,8 @@ piece.drag{z-index:9;transition:none!important;scale:1.08}
 <div id="app"><p style="padding:40px 20px;color:#9c9ca8" id="boot">Loading your courses…</p></div>
 <div id="layer"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script src="backup.js?v=1796770229"></script>
-<script src="vision.js?v=1796770229"></script>
+<script src="backup.js?v=1796771022"></script>
+<script src="vision.js?v=1796771022"></script>
 <script>
 {
 const $ = (s, r = document) => r.querySelector(s);
@@ -275,6 +283,7 @@ const ICON = {
   drill: sv('<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>'),
   time: sv('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>'),
   puzzles: sv('<path d="M19.4 13a2.5 2.5 0 1 0 0-3H17V6a1 1 0 0 0-1-1h-3.5V4.6a2.5 2.5 0 1 0-5 0V5H4a1 1 0 0 0-1 1v3.5h.6a2.5 2.5 0 1 1 0 5H3V18a1 1 0 0 0 1 1h3.5v-.6a2.5 2.5 0 1 1 5 0v.6H16a1 1 0 0 0 1-1v-5z"/>'),
+  filter: sv('<path d="M3 5h18M6 12h12M10 19h4"/>'),
   gear: sv('<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>'),
   bulb: sv('<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>'),
   undo: sv('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
@@ -569,7 +578,9 @@ function makeBook(src) {
 }
 /* practice across courses: every due line of every course that isn't archived or paused, most overdue first */
 let MIXB = null;  /* practice only this book's chapters */
-const mixCourses = () => listed().filter(c => !isArch(c) && !isPaused(c) && (!MIXB || c.book === MIXB));
+const sideOK = c => MIXB || !O.side || O.side === 'both' || c.side === O.side;
+const mixCourses = () => listed().filter(c => !isArch(c) && !isPaused(c) && (!MIXB || c.book === MIXB) && sideOK(c));
+const sideWord = () => O.side === 'w' ? 'White' : O.side === 'b' ? 'Black' : '';
 function mixQueue() {
   const now = Date.now();
   return mixCourses().flatMap(c => pool(c).filter(l => { const s = prog(c).lines[l.key]; return s && s.due <= now; }).map(l => ({c, i: l.i, due: prog(c).lines[l.key].due}))).sort((a, b) => a.due - b.due);
@@ -583,30 +594,34 @@ function viewHome() {
   app.innerHTML = `<nav class="nav"><a class="logo" href="#"><b>♞</b>Opening Trainer</a><span class="pbar" style="visibility:hidden"></span><span class="navr">${all.length} course${all.length === 1 ? '' : 's'}</span></nav>
   <main class="lib"><div class="libh"><h1>Your courses</h1>${window.Backup ? `<a class="gearbtn ${Backup.alert() ? 'alert' : ''}" href="#settings" aria-label="Settings">${ICON.gear}</a>` : ''}</div>
   <div id="mixBox"></div><div id="visBox"></div>
-  ${all.length > 6 ? '<div class="search"><input id="q" type="search" placeholder="Search openings or moves" aria-label="Search courses"></div>' : ''}
+  <div class="search"><input id="q" type="search" placeholder="Search openings or moves" aria-label="Search courses"><button class="fbtn" id="fbtn" aria-label="Filter courses" aria-expanded="false">${ICON.filter}</button></div><div id="fpanel"></div>
   <div class="grid" id="grid"></div><div id="archBox"></div>${window.Backup ? '' : `<p class="sync">${esc(syncMsg)}</p>`}</main>`;
   const card = c => { const r = counts(c); return swRow(`<article class="card ${isPaused(c) ? 'paused' : ''}" data-c="${esc(c.id)}" tabindex="0" role="link" aria-label="${esc(c.title)}">${thumb(c)}<div class="cbody">
       <h2>${esc(c.title)}</h2><span class="cmeta">${isPaused(c) ? '<span class="badge">Paused</span>' : ''}${c.side === 'w' ? 'White' : 'Black'}${c.isBook ? ` · ${c.chapters.length} chapter${c.chapters.length === 1 ? '' : 's'}` : ''} · ${r.learned}/${r.total} lines${r.due ? ` · <span class="due">${r.due} due</span>` : ''}${c.author ? ` · ${esc(c.author)}` : ''}</span>
       <div class="mbar" title="${r.learned} of ${r.total} lines learned"><i style="width:${(100 * r.learned / Math.max(1, r.total)).toFixed(1)}%"></i></div></div>${ICON.right}</article>`,
       isArch(c) ? `${ICON.restore}Restore` : `${ICON.archive}Archive`, `Delete${ICON.trash}`, `data-id="${esc(c.id)}"`, '', '',
       `<button data-a="0" style="background:${AMBER}">${isPaused(c) ? ICON.play + 'Resume' : ICON.pause + 'Pause'}</button><button data-a="1" style="background:${RED}">${ICON.trash}Delete</button>`); };
-  let q = '';
+  let q = '', fOpen = !!sideWord();
   const draw = () => {
     const qq = q.toLowerCase().replace(/\s+/g, '');
-    const match = c => !qq || (c.title + c.author + c.lines.map(l => l.text + (l.name || '')).join('')).toLowerCase().replace(/\s+/g, '').includes(qq);
+    const match = c => (!sideWord() || c.side === O.side) && (!qq || (c.title + c.author + c.lines.map(l => l.text + (l.name || '')).join('')).toLowerCase().replace(/\s+/g, '').includes(qq));
+    const fb = $('#fbtn'); fb.classList.toggle('on', !!sideWord()); fb.classList.toggle('open', fOpen); fb.setAttribute('aria-expanded', fOpen);
+    $('#fpanel').innerHTML = fOpen ? `<div class="fpanel"><span>Side</span><div class="fseg" role="group" aria-label="Side">${[['w', 'White'], ['b', 'Black'], ['both', 'Both']].map(([k, t]) => `<button data-side="${k}" class="${(O.side || 'both') === k ? 'on' : ''}" aria-pressed="${(O.side || 'both') === k}">${t}</button>`).join('')}</div></div>` : '';
+    $('#fpanel').querySelectorAll('[data-side]').forEach(b => b.onclick = () => { O.side = b.dataset.side; saveOpts(); draw(); });
     const all = [...listed().filter(c => !c.book), ...books()], act = all.filter(c => !isArch(c) && match(c)), arch = all.filter(c => isArch(c) && match(c));
     $('.navr').textContent = `${all.length} course${all.length === 1 ? '' : 's'}`;
-    $('#grid').innerHTML = act.length ? act.map(card).join('') : `<p class="sub">${qq ? 'No course matches that search.' : 'No courses here. Archived courses are below.'}</p>`;
+    $('#grid').innerHTML = act.length ? act.map(card).join('') : `<p class="sub">${qq ? 'No course matches that search.' : sideWord() ? `No ${sideWord()} courses.` : 'No courses here. Archived courses are below.'}</p>`;
     $('#archBox').innerHTML = arch.length ? `<button class="arch-h ${showArch ? 'on' : ''}" id="archT">${ICON.right}Archived · ${arch.length}</button>${showArch ? `<div class="grid">${arch.map(card).join('')}</div>` : ''}` : '';
     if ($('#archT')) $('#archT').onclick = () => { showArch = !showArch; draw(); };
     const n = mixQueue().length, nx = mixNext();
-    $('#mixBox').innerHTML = `<button class="mixbtn" id="mix" ${n ? '' : 'disabled'}>${ICON.practice}<span><b>Practice</b><small>${n ? `Due lines from all your courses` : nx ? `All caught up. Next line due ${when(nx)}` : 'Learn some lines first'}</small></span>${n ? `<span class="cnt">${n}</span>` : ''}</button>`;
+    $('#mixBox').innerHTML = `<button class="mixbtn" id="mix" ${n ? '' : 'disabled'}>${ICON.practice}<span><b>Practice</b><small>${n ? `Due lines from ${sideWord() ? `your ${sideWord()} courses` : 'all your courses'}` : nx ? `All caught up. Next line due ${when(nx)}` : 'Learn some lines first'}</small></span>${n ? `<span class="cnt">${n}</span>` : ''}</button>`;
     $('#mix').onclick = () => { location.hash = 'practice'; };
     if (window.Vision) { $('#visBox').innerHTML = Vision.card(); $('#vcard').onclick = () => { location.hash = 'vision'; }; }
     fixPieces();
   };
   draw();
-  if ($('#q')) $('#q').oninput = e => { q = e.target.value; draw(); };
+  $('#q').oninput = e => { q = e.target.value; draw(); };
+  $('#fbtn').onclick = () => { fOpen = !fOpen; draw(); };
   const main = $('.lib');
   swipeable(main, row => {
     const c = findAny(row.dataset.id), was = isArch(c);
@@ -842,7 +857,7 @@ function renderModes() {
   if (!C || !$('#modes')) return;
   if (MIX) {
     const n = mixQueue().length;
-    $('#modes').innerHTML = `<div class="mixinfo">${ICON.practice}<span><b>Practice · ${MIXB ? esc((BOOKS.find(b => b.id === MIXB) || {}).title || '') : 'all courses'}</b><small>${esc(C.title)}</small></span><span class="cnt">${n ? n + ' due' : '✓'}</span></div>`;
+    $('#modes').innerHTML = `<div class="mixinfo">${ICON.practice}<span><b>Practice · ${MIXB ? esc((BOOKS.find(b => b.id === MIXB) || {}).title || '') : sideWord() ? sideWord() + ' courses' : 'all courses'}</b><small>${esc(C.title)}</small></span><span class="cnt">${n ? n + ' due' : '✓'}</span></div>`;
     $('#mname').innerHTML = ICON.practice + 'Practice';
     $('.cname').textContent = C.title;
     $('.ava').textContent = initials(C.author); $('.ava').title = C.author || '';
