@@ -243,7 +243,8 @@ piece.drag{z-index:9;transition:none!important;scale:1.08}
 <div id="app"><p style="padding:40px 20px;color:#9c9ca8" id="boot">Loading your courses…</p></div>
 <div id="layer"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script src="vision.js?v=1796762800"></script>
+<script src="backup.js?v=1796763248"></script>
+<script src="vision.js?v=1796763248"></script>
 <script>
 {
 const $ = (s, r = document) => r.querySelector(s);
@@ -549,7 +550,7 @@ function viewHome() {
   <main class="lib"><h1>Your courses</h1>
   <div id="mixBox"></div><div id="visBox"></div>
   ${all.length > 6 ? '<div class="search"><input id="q" type="search" placeholder="Search openings or moves" aria-label="Search courses"></div>' : ''}
-  <div class="grid" id="grid"></div><div id="archBox"></div><p class="sync">${esc(syncMsg)}</p></main>`;
+  <div class="grid" id="grid"></div><div id="archBox"></div><p class="sync">${window.Backup ? `<a href="#backup" class="bk-line">${esc(Backup.line())}</a>` : esc(syncMsg)}</p></main>`;
   const card = c => { const r = counts(c); return swRow(`<article class="card ${isPaused(c) ? 'paused' : ''}" data-c="${esc(c.id)}" tabindex="0" role="link" aria-label="${esc(c.title)}">${thumb(c)}<div class="cbody">
       <h2>${esc(c.title)}</h2><span class="cmeta">${isPaused(c) ? '<span class="badge">Paused</span>' : ''}${c.side === 'w' ? 'White' : 'Black'} · ${r.learned}/${r.total} lines${r.due ? ` · <span class="due">${r.due} due</span>` : ''}${c.author ? ` · ${esc(c.author)}` : ''}</span>
       <div class="mbar" title="${r.learned} of ${r.total} lines learned"><i style="width:${(100 * r.learned / Math.max(1, r.total)).toFixed(1)}%"></i></div></div>${ICON.right}</article>`,
@@ -1178,6 +1179,7 @@ function route() {
   const id = location.hash.slice(1), c = listed().find(x => x.id === id);
   if (window.Vision) Vision.stop();
   if (id === 'vision' && window.Vision) { C = null; MIX = false; if (T) { T.tok++; clearInterval(T.clock); } T = null; closeLayer(); Vision.open(); }
+  else if (id === 'backup' && window.Backup) { C = null; MIX = false; if (T) { T.tok++; clearInterval(T.clock); } T = null; closeLayer(); Backup.open(); }
   else if (id === 'practice') { const q = mixQueue(); if (q.length) openCourse(q[0].c, true); else { history.replaceState(null, '', location.pathname + location.search); viewHome(); } }
   else if (c) openCourse(c); else viewHome();
   window.scrollTo(0, 0);
