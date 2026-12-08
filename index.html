@@ -84,6 +84,19 @@ button svg,.ic{width:18px;height:18px;flex:none}
 .grid .swr{border-radius:var(--r)}
 .pop .swr{border-radius:8px}.pop .swr>.swf{background:var(--pop)}
 .pop .swr.arch .it{opacity:.6}
+.swr>.swacts{position:absolute;top:0;right:0;bottom:0;display:flex;opacity:0;transition:opacity .12s}
+.swr.rev>.swacts,.swr.open>.swacts{opacity:1}
+.swacts button{border:0;border-radius:0;min-height:100%;width:78px;padding:0;color:#fff;font-size:12.5px;font-weight:800;display:flex;flex-direction:column;gap:5px}
+.swacts button:last-child{border-radius:0 var(--r) var(--r) 0}
+.badge{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.02em;padding:2px 7px;border-radius:99px;background:rgba(217,138,28,.18);color:#e9a23b;margin-right:6px;vertical-align:1px}
+.card.paused .thumb{opacity:.55}
+.mixbtn{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;text-align:left;justify-content:stretch;padding:12px 16px;margin:0 0 18px;min-height:64px;border-radius:var(--r);background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.mixbtn .ic{width:26px;height:26px}
+.mixbtn b{display:block;font-size:16px}.mixbtn small{display:block;font-size:13px;font-weight:600;opacity:.85}
+.mixbtn .cnt{font-size:22px;font-weight:800}
+.mixbtn:disabled{background:var(--panel);border-color:var(--line);color:var(--mute);cursor:default}
+.mixinfo{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--r);background:var(--acc);color:var(--accInk);min-height:54px}
+.mixinfo b{display:block;font-size:15px}.mixinfo small{display:block;font-size:12.5px;font-weight:600;opacity:.85}.mixinfo .cnt{font-weight:800;font-size:15px}
 .arch-h{display:flex;align-items:center;gap:8px;margin:22px 0 10px;background:transparent;border:0;padding:6px 0;color:var(--mute);font-weight:800;font-size:14px;min-height:36px}
 .arch-h .ic{transition:rotate .2s}.arch-h.on .ic{rotate:90deg}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));translate:-50% 0;z-index:80;display:flex;align-items:center;gap:16px;background:var(--ink);color:var(--bg);padding:10px 10px 10px 18px;border-radius:12px;font-weight:700;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)}
@@ -256,6 +269,8 @@ const ICON = {
   archive: sv('<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>'),
   trash: sv('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
   restore: sv('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),
+  pause: sv('<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>'),
+  play: sv('<path d="M7 4v16l13-8z"/>'),
   grid: sv('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'),
   left: sv('<path d="m15 18-6-6 6-6"/>', 2.4),
   right: sv('<path d="m9 18 6-6-6-6"/>', 2.4),
@@ -430,49 +445,72 @@ async function connect() {
    Rows are <div class="swr"><div class="swbg"><span>right-swipe label</span><span>left-swipe label</span></div><div class="swf">row</div></div>.
    acts(row) returns {right: {c: colour, act}, left: {...}}; a swipe past 35% of the row's width commits. */
 function swipeable(box, acts) {
-  let st = null, justSwiped = 0;
+  /* a side may have btns: [{html, c, act}]. A short swipe that way opens the row on those buttons;
+     a long swipe still commits the side's own action. */
+  let st = null, justSwiped = 0, opened = null;
+  const ease = 'transform .22s cubic-bezier(.2,.7,.3,1)';
+  const shut = row => { const f = row.querySelector('.swf'); f.style.transition = ease; f.style.transform = ''; row.classList.remove('open', 'rev', 'go'); if (opened === row) opened = null; };
+  const aw = row => (row.querySelector('.swacts') || {}).offsetWidth || 0;
   box.addEventListener('pointerdown', e => {
-    const row = e.target.closest('.swr'); if (!row || e.button || e.target.closest('.swbtn')) return;
-    st = {row, x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId, a: acts(row)};
+    if (e.target.closest('.swacts')) return;
+    const row = e.target.closest('.swr');
+    if (opened && opened !== row) { shut(opened); if (!row) justSwiped = Date.now(); }
+    if (!row || e.button || e.target.closest('.swbtn')) return;
+    st = {row, x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId, a: acts(row), base: row === opened ? -aw(row) : 0};
   });
   box.addEventListener('pointermove', e => {
     if (!st || e.pointerId !== st.id) return;
-    const dx = e.clientX - st.x, dy = e.clientY - st.y;
+    const mx = e.clientX - st.x, my = e.clientY - st.y, dx = mx + st.base;
     if (!st.on) {
-      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { st = null; return; }
-      if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) { st = null; return; }
+      if (Math.abs(mx) < 10 || Math.abs(mx) < Math.abs(my) * 1.5) return;
       st.on = true; st.row.setPointerCapture(e.pointerId);
     }
-    const side = dx > 0 ? st.a.right : st.a.left;
+    const side = dx > 0 ? st.a.right : st.a.left, w = st.row.offsetWidth;
     st.dx = side ? dx : dx / 6;
+    const reveal = !!(side && side.btns && dx < 0), full = !!side && Math.abs(st.dx) > w * (reveal ? .6 : .35);
     const f = st.row.querySelector('.swf'), bg = st.row.querySelector('.swbg');
     f.style.transition = 'none'; f.style.transform = `translateX(${st.dx}px)`;
-    bg.style.setProperty('--swc', side ? side.c : 'transparent');
+    bg.style.setProperty('--swc', side && !(reveal && !full) ? side.c : 'transparent');
     bg.style.justifyContent = dx > 0 ? 'flex-start' : 'flex-end';
-    bg.children[0].style.display = dx > 0 ? '' : 'none'; bg.children[1].style.display = dx > 0 ? 'none' : '';
-    st.row.classList.toggle('go', !!side && Math.abs(st.dx) > st.row.offsetWidth * .35);
+    bg.children[0].style.display = dx > 0 ? '' : 'none'; bg.children[1].style.display = dx > 0 || (reveal && !full) ? 'none' : '';
+    st.row.classList.toggle('go', full); st.row.classList.toggle('rev', reveal && !full);
     e.preventDefault();
   });
   const end = e => {
     if (!st || e.pointerId !== st.id) return;
-    const {row, dx, on, a} = st; st = null; if (!on) return;
+    const {row, dx, on, a} = st; st = null;
+    if (!on) { if (row === opened) { shut(row); justSwiped = Date.now(); } return; }
     justSwiped = Date.now();
     const f = row.querySelector('.swf'), side = dx > 0 ? a.right : a.left;
-    f.style.transition = 'transform .22s cubic-bezier(.2,.7,.3,1)';
+    f.style.transition = ease;
     if (side && row.classList.contains('go')) {
+      row.classList.remove('rev', 'open'); if (opened === row) opened = null;
       f.style.transform = `translateX(${dx > 0 ? '' : '-'}110%)`;
       setTimeout(() => collapse(row, side.act), 200);
-    } else { f.style.transform = ''; row.classList.remove('go'); }
+    } else if (side && side.btns && dx < -40) {
+      f.style.transform = `translateX(${-aw(row)}px)`; row.classList.remove('rev', 'go'); row.classList.add('open'); opened = row;
+    } else shut(row);
   };
   box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
-  box.addEventListener('click', e => { if (Date.now() - justSwiped < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
+  box.addEventListener('click', e => {
+    const b = e.target.closest('.swacts [data-a]');
+    if (b) {
+      e.stopPropagation(); e.preventDefault();
+      const row = b.closest('.swr'), btn = acts(row).left.btns[+b.dataset.a];
+      if (btn.gone) { row.querySelector('.swf').style.transform = 'translateX(-110%)'; row.classList.remove('open'); opened = null; setTimeout(() => collapse(row, btn.act), 200); }
+      else { shut(row); setTimeout(btn.act, 230); }
+      return;
+    }
+    if (Date.now() - justSwiped < 350) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
 }
 function collapse(row, then) {
   row.style.height = row.offsetHeight + 'px'; row.getBoundingClientRect();
   row.classList.add('out'); row.style.height = '0px'; row.style.marginTop = row.style.marginBottom = '0px'; row.style.opacity = 0;
   setTimeout(then, 220);
 }
-const swRow = (inner, right, left, attrs = '', btn = '', cls = '') => `<div class="swr ${cls}" ${attrs}><div class="swbg"><span>${right}</span><span>${left}</span></div><div class="swf">${inner}</div>${btn}</div>`;
+const swRow = (inner, right, left, attrs = '', btn = '', cls = '', acts = '') => `<div class="swr ${cls}" ${attrs}><div class="swbg"><span>${right}</span><span>${left}</span></div>${acts ? `<div class="swacts">${acts}</div>` : ''}<div class="swf">${inner}</div>${btn}</div>`;
 let toastT = null;
 function toast(msg, undo) {
   document.querySelector('.toast')?.remove(); clearTimeout(toastT);
@@ -481,7 +519,7 @@ function toast(msg, undo) {
   if (undo) t.querySelector('button').onclick = () => { t.remove(); clearTimeout(toastT); undo(); };
   toastT = setTimeout(() => t.remove(), 5000);
 }
-const GREEN = '#2f9e6e', RED = '#d83b3b', BLUE = '#3b7dd8';
+const GREEN = '#2f9e6e', RED = '#d83b3b', BLUE = '#3b7dd8', AMBER = '#c98418';
 
 /* ---------- library ---------- */
 function thumb(c) {
@@ -492,26 +530,41 @@ function thumb(c) {
 let showArch = false;
 const listed = () => COURSES.filter(c => !(O.deleted || []).includes(c.id));
 const isArch = c => (O.archived || []).includes(c.id);
+const isPaused = c => (O.paused || []).includes(c.id);
+/* practice across courses: every due line of every course that isn't archived or paused, most overdue first */
+const mixCourses = () => listed().filter(c => !isArch(c) && !isPaused(c));
+function mixQueue() {
+  const now = Date.now();
+  return mixCourses().flatMap(c => pool(c).filter(l => { const s = prog(c).lines[l.key]; return s && s.due <= now; }).map(l => ({c, i: l.i, due: prog(c).lines[l.key].due}))).sort((a, b) => a.due - b.due);
+}
+const mixNext = () => mixCourses().map(c => counts(c).next).filter(Boolean).sort((a, b) => a - b)[0];
+let MIX = false;
 function setCourse(c, key, on) { O[key] = (O[key] || []).filter(x => x !== c.id); if (on) O[key].push(c.id); saveOpts(); }
 function viewHome() {
-  C = null; if (T) { T.tok++; clearInterval(T.clock); } T = null; document.title = 'Chess Opening Trainer'; closeLayer();
+  C = null; MIX = false; if (T) { T.tok++; clearInterval(T.clock); } T = null; document.title = 'Chess Opening Trainer'; closeLayer();
   const all = listed();
   app.innerHTML = `<nav class="nav"><a class="logo" href="#"><b>♞</b>Opening Trainer</a><span class="pbar" style="visibility:hidden"></span><span class="navr">${all.length} course${all.length === 1 ? '' : 's'}</span></nav>
   <main class="lib"><h1>Your courses</h1>
+  <div id="mixBox"></div>
   ${all.length > 6 ? '<div class="search"><input id="q" type="search" placeholder="Search openings or moves" aria-label="Search courses"></div>' : ''}
   <div class="grid" id="grid"></div><div id="archBox"></div><p class="sync">${esc(syncMsg)}</p></main>`;
-  const card = c => { const r = counts(c); return swRow(`<article class="card" data-c="${esc(c.id)}" tabindex="0" role="link" aria-label="${esc(c.title)}">${thumb(c)}<div class="cbody">
-      <h2>${esc(c.title)}</h2><span class="cmeta">${c.side === 'w' ? 'White' : 'Black'} · ${r.learned}/${r.total} lines${r.due ? ` · <span class="due">${r.due} due</span>` : ''}${c.author ? ` · ${esc(c.author)}` : ''}</span>
+  const card = c => { const r = counts(c); return swRow(`<article class="card ${isPaused(c) ? 'paused' : ''}" data-c="${esc(c.id)}" tabindex="0" role="link" aria-label="${esc(c.title)}">${thumb(c)}<div class="cbody">
+      <h2>${esc(c.title)}</h2><span class="cmeta">${isPaused(c) ? '<span class="badge">Paused</span>' : ''}${c.side === 'w' ? 'White' : 'Black'} · ${r.learned}/${r.total} lines${r.due ? ` · <span class="due">${r.due} due</span>` : ''}${c.author ? ` · ${esc(c.author)}` : ''}</span>
       <div class="mbar" title="${r.learned} of ${r.total} lines learned"><i style="width:${(100 * r.learned / Math.max(1, r.total)).toFixed(1)}%"></i></div></div>${ICON.right}</article>`,
-      isArch(c) ? `${ICON.restore}Restore` : `${ICON.archive}Archive`, `Delete${ICON.trash}`, `data-id="${esc(c.id)}"`); };
+      isArch(c) ? `${ICON.restore}Restore` : `${ICON.archive}Archive`, `Delete${ICON.trash}`, `data-id="${esc(c.id)}"`, '', '',
+      `<button data-a="0" style="background:${AMBER}">${isPaused(c) ? ICON.play + 'Resume' : ICON.pause + 'Pause'}</button><button data-a="1" style="background:${RED}">${ICON.trash}Delete</button>`); };
   let q = '';
   const draw = () => {
     const qq = q.toLowerCase().replace(/\s+/g, '');
     const match = c => !qq || (c.title + c.author + c.lines.map(l => l.text).join('')).toLowerCase().replace(/\s+/g, '').includes(qq);
-    const act = all.filter(c => !isArch(c) && match(c)), arch = all.filter(c => isArch(c) && match(c));
+    const all = listed(), act = all.filter(c => !isArch(c) && match(c)), arch = all.filter(c => isArch(c) && match(c));
+    $('.navr').textContent = `${all.length} course${all.length === 1 ? '' : 's'}`;
     $('#grid').innerHTML = act.length ? act.map(card).join('') : `<p class="sub">${qq ? 'No course matches that search.' : 'No courses here. Archived courses are below.'}</p>`;
     $('#archBox').innerHTML = arch.length ? `<button class="arch-h ${showArch ? 'on' : ''}" id="archT">${ICON.right}Archived · ${arch.length}</button>${showArch ? `<div class="grid">${arch.map(card).join('')}</div>` : ''}` : '';
     if ($('#archT')) $('#archT').onclick = () => { showArch = !showArch; draw(); };
+    const n = mixQueue().length, nx = mixNext();
+    $('#mixBox').innerHTML = `<button class="mixbtn" id="mix" ${n ? '' : 'disabled'}>${ICON.practice}<span><b>Practice</b><small>${n ? `Due lines from all your courses` : nx ? `All caught up. Next line due ${when(nx)}` : 'Learn some lines first'}</small></span>${n ? `<span class="cnt">${n}</span>` : ''}</button>`;
+    $('#mix').onclick = () => { location.hash = 'practice'; };
     fixPieces();
   };
   draw();
@@ -521,12 +574,15 @@ function viewHome() {
     const c = COURSES.find(x => x.id === row.dataset.id), was = isArch(c);
     return {
       right: {c: was ? BLUE : GREEN, act: () => { setCourse(c, 'archived', !was); draw(); toast(was ? 'Course restored' : 'Course archived', () => { setCourse(c, 'archived', was); draw(); }); }},
-      left: {c: RED, act: () => {
-        const keep = JSON.parse(JSON.stringify(P[c.id]));
-        setCourse(c, 'deleted', true); P[c.id] = {lines: {}, quiz: {}}; save(c); draw();
-        toast('Course deleted', () => { setCourse(c, 'deleted', false); P[c.id] = keep; save(c); draw(); });
-      }}
+      left: {c: RED, act: del, btns: [
+        {act: () => { const was = isPaused(c); setCourse(c, 'paused', !was); draw(); toast(was ? 'Course resumed' : 'Course paused', () => { setCourse(c, 'paused', was); draw(); }); }},
+        {act: del, gone: true}]}
     };
+    function del() {
+      const keep = JSON.parse(JSON.stringify(P[c.id]));
+      setCourse(c, 'deleted', true); P[c.id] = {lines: {}, quiz: {}}; save(c); draw();
+      toast('Course deleted', () => { setCourse(c, 'deleted', false); P[c.id] = keep; save(c); draw(); });
+    }
   });
   const open = e => { const k = e.target.closest('.card'); if (k) location.hash = k.dataset.c; };
   main.addEventListener('click', e => { if (e.target.closest('.card')) open(e); });
@@ -661,8 +717,8 @@ function bindBoard() {
 
 /* ---------- trainer shell ---------- */
 function initials(s) { const w = (s || 'Coach').replace(/^(GM|IM|FM|WGM|CM)\s+/i, '').split(/\s+/); return (w[0][0] + (w[1] ? w[1][0] : '')).toUpperCase(); }
-function openCourse(c) {
-  C = c; closeLayer(); document.title = c.title;
+function openCourse(c, mix) {
+  C = c; MIX = !!mix; closeLayer(); document.title = mix ? 'Practice' : c.title;
   app.innerHTML = `<nav class="nav"><a class="logo" href="#"><b>♞</b>Opening Trainer</a><span class="pbar"><i id="pbar"></i></span><span class="navr"><span id="sync"></span>${skinSelect()}</span></nav>
   <div class="stage">
     <div class="bzone"><div class="bd" id="bd"><div class="sqs cg-wrap" id="sqs"></div><svg class="arw" id="arw" viewBox="0 0 8 8"></svg></div></div>
@@ -675,16 +731,18 @@ function openCourse(c) {
     </aside>
   </div>`;
   $('#back').onclick = () => { location.hash = ''; };
-  $('#lpick').onclick = e => { e.stopPropagation(); linePicker(); };
+  $('#lpick').onclick = e => { e.stopPropagation(); if (!MIX) linePicker(); };
   $('#set').onclick = e => { e.stopPropagation(); settings(); };
-  $('#modeBtn').onclick = e => { e.stopPropagation(); modeSheet($('#rgrp'), true); };
-  $('#mname').onclick = e => { e.stopPropagation(); modeSheet($('#mname')); };
+  $('#modeBtn').onclick = e => { e.stopPropagation(); if (!MIX) modeSheet($('#rgrp'), true); };
+  $('#mname').onclick = e => { e.stopPropagation(); if (!MIX) modeSheet($('#mname')); };
+  $('#modeBtn').style.display = MIX ? 'none' : '';
   $('#hint').onclick = () => { if (!T) return; if (T.frozen) undoWrong(); else if (T.hintFn) T.hintFn(); };
   $('#prev').onclick = () => browse(-1);
   $('#next').onclick = () => browse(1);
-  $('#modes').onclick = e => { const b = e.target.closest('[data-m]'); if (b) startMode(b.dataset.m); };
+  $('#modes').onclick = e => { const b = e.target.closest('[data-m]'); if (b && !MIX) startMode(b.dataset.m); };
   setHintBtn(false);
   bindBoard();
+  if (mix) return startMix();
   const r = counts(c);
   if (!c.video && !prog(c).depth) { B.fen = c.root.fen; B.orient = c.side; drawBoard(); M = 'learn'; renderModes(); say(''); depthModal(() => startMode('learn')); }
   else startMode(r.due ? 'practice' : (r.new ? 'learn' : 'drill'));
@@ -708,6 +766,15 @@ function setPick(bump) {
 function when(t) { const h = (t - Date.now()) / 36e5; return h < 1 ? 'in ' + Math.max(1, Math.round(h * 60)) + ' min' : h < 24 ? 'in ' + Math.round(h) + ' h' : 'in ' + Math.round(h / 24) + ' d'; }
 function renderModes() {
   if (!C || !$('#modes')) return;
+  if (MIX) {
+    const n = mixQueue().length;
+    $('#modes').innerHTML = `<div class="mixinfo">${ICON.practice}<span><b>Practice · all courses</b><small>${esc(C.title)}</small></span><span class="cnt">${n ? n + ' due' : '✓'}</span></div>`;
+    $('#mname').innerHTML = ICON.practice + 'Practice';
+    $('.cname').textContent = C.title;
+    $('.ava').textContent = initials(C.author); $('.ava').title = C.author || '';
+    if ($('#sync')) $('#sync').textContent = dbRef ? 'Progress synced' : 'Saved in this browser';
+    return;
+  }
   const r = counts(C);
   const row = (m, sub, cnt, cs = '') => `<button class="mrow ${M === m ? 'on' : ''}" data-m="${m}">${ICON[m]}<span><b>${MODES[m]}</b><small>${sub}</small></span><span class="cnt">${cnt}${cs ? `<small>${cs}</small>` : ''}</span></button>`;
   $('#modes').innerHTML = row('learn', 'discover new lines', `${r.learned}/${r.total}`, 'discovered') +
@@ -865,13 +932,30 @@ function emptyState() {
   say(body, `<div class="btns">${r.new ? '<button class="pri" data-go="learn">Learn new lines</button>' : ''}${r.due && M !== 'practice' ? '<button class="pri" data-go="practice">Practice due lines</button>' : ''}<button class="ghost" data-go="drill">Drill lines</button></div>`);
   $('#bubble').onclick = e => { const b = e.target.closest('[data-go]'); if (b) startMode(b.dataset.go); };
 }
+function startMix() {
+  if (T) { T.tok++; clearInterval(T.clock); }
+  M = 'practice'; closeLayer();
+  const q = mixQueue();
+  T = {q: q.map(x => x.i), mix: q.map(x => x.c), qi: 0, tok: 0, done: false, busy: false, frozen: false, view: null, hist: [], onUser: () => {}, hintFn: null};
+  if (!q.length) return mixDone();
+  startItem();
+}
+function mixDone() {
+  T.done = true; T.L = null; setPick(); playing(false); renderModes();
+  B.fen = C.root.fen; B.orient = C.side; B.last = null; B.marks = {}; B.arrow = null; B.tg = []; B.sel = null; B.x = null; drawBoard(); setLineProg(0);
+  const nx = mixNext();
+  say(`<p><b>All caught up.</b></p><p>No lines are due in your courses${nx ? `. The next one is due ${when(nx)}` : ''}.</p>`, `<div class="btns"><button class="pri" id="mx-home">Back to courses</button></div>`);
+  $('#mx-home').onclick = () => { location.hash = ''; };
+}
 function startItem() {
+  if (T.mix) { C = T.mix[T.qi]; renderModes(); }
   T.tok++; clearInterval(T.clock); T.done = false; T.frozen = false; T.view = null; T.hist = [];
   B.sel = null; B.tg = []; B.marks = {}; B.arrow = null; B.last = null; B.x = null;
   $('#tl').classList.remove('on'); $('#bubble').onclick = null; setHintBtn(false); playing(false);
   if (M === 'puzzles') startPuzzle(C.quizzes[T.q[T.qi]]); else startLine(C.lines[T.q[T.qi]]);
 }
 function nextItem() {
+  if (T.mix) { if (T.qi + 1 >= T.q.length) return startMix(); T.qi++; return startItem(); }
   if (T.qi + 1 >= T.q.length) {
     if (M === 'learn') return startMode(counts(C).new ? 'learn' : 'practice');
     return startMode(M);
@@ -899,7 +983,7 @@ function startLine(L) {
   const first = M === 'learn' && !Object.keys(prog(C).lines).length && T.qi === 0;
   if (M === 'learn') T.intro = (first ? `<p>Welcome! ${vids(C).length > 1 ? `This course combines ${vids(C).length} videos: ${vids(C).map(v => `<b>${esc(v.title || v.author)}</b>`).join(' and ')}. ` : C.video ? `This course follows ${esc(C.author || 'the coach')}'s video${C.videoTitle ? ` <b>${esc(C.videoTitle)}</b>` : ''}. ` : ''}You play ${C.side === 'w' ? 'White' : 'Black'}. ${C.video ? 'I\'ll explain each move, you play it' : 'Play each move'}, and the opponent replies by itself.</p>` : '') +
     `<p><b>Line ${num(L)} · ${esc(L.short.length > 60 ? L.section : L.short)}</b>${L.t !== null ? ` <span class="dim">shown in the video at</span>${watch(C, L.t)}` : ''}</p>${L.s === 0 && L.secNote ? `<p>${rich(L.secNote)}</p>` : ''}`;
-  else T.intro = `<p><b>${MODES[M]} · Line ${num(L)}</b>${L.t !== null ? watch(C, L.t) : ''}</p><p class="dim">Play the course moves from memory.${M === 'time' ? ' You have 10 seconds per move.' : ''}</p>`;
+  else T.intro = `<p><b>${MODES[M]} · ${MIX ? esc(C.title) + ' · ' : ''}Line ${num(L)}</b>${L.t !== null ? watch(C, L.t) : ''}</p><p class="dim">Play the course moves from memory.${M === 'time' ? ' You have 10 seconds per move.' : ''}</p>`;
   drawBoard(); setLineProg(0); autoPlay();
 }
 function playNode(n, still) {
@@ -1060,7 +1144,8 @@ function puzzleSolved(mv, shown, dragged) {
 /* ---------- routing + boot ---------- */
 function route() {
   const id = location.hash.slice(1), c = listed().find(x => x.id === id);
-  if (c) openCourse(c); else viewHome();
+  if (id === 'practice') { const q = mixQueue(); if (q.length) openCourse(q[0].c, true); else { history.replaceState(null, '', location.pathname + location.search); viewHome(); } }
+  else if (c) openCourse(c); else viewHome();
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
