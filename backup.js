@@ -173,7 +173,7 @@
       <main class="bk"><div class="bkh"><button class="back" id="bkback" aria-label="Back to your courses">${window.OT.ICON.back}</button><h1>Settings</h1></div>
       <h3>Training</h3><section>${window.OT.prefsHTML()}</section>
       <h3>Your own courses</h3><p style="color:var(--mute);font-weight:600;margin:0 0 10px">Courses you add here stay on this device and in your private backup. They are never put on the public site.</p>
-      <section>${mine.length ? mine.map((c, i) => `<div class="opt"><span>${esc(c.title)} <small style="color:var(--mute)">· ${c.side === 'b' ? 'Black' : 'White'}</small></span><button class="ghost" data-rm="${i}">Remove</button></div>`).join('') : '<p style="margin:0 0 12px">No courses of your own yet.</p>'}
+      <section>${mine.length ? mine.map((c, i) => `<div class="opt"><span>${esc(c.title)} <small style="color:var(--mute)">· ${c.side === 'b' ? 'Black' : 'White'}${c.chapters ? ` · ${c.chapters.length} chapters` : ''}</small></span><button class="ghost" data-rm="${i}">Remove</button></div>`).join('') : '<p style="margin:0 0 12px">No courses of your own yet.</p>'}
         <div id="cform"></div><div class="row" style="margin-top:10px"><button id="cadd">Add a course file</button><input type="file" id="cfile" accept=".pgn,.json,application/json" hidden></div></section>
       <h3>Backup</h3><p style="color:var(--mute);font-weight:600;margin:0 0 10px">Progress is stored on this device. If the app is deleted from the Home Screen, iOS deletes it too, so keep a backup.</p>
       <section><h2>GitHub backup</h2>${box}</section>
@@ -201,7 +201,7 @@
     $('#cfile').onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
       const txt = await f.text(); let c = null;
-      try { const j = JSON.parse(txt); if (j && j.pgn) c = j; } catch (err) {}
+      try { const j = JSON.parse(txt); if (j && (j.pgn || j.chapters)) c = j; } catch (err) {}
       const add = c => {
         const n = window.OT.lineCount(c);
         if (!n) return window.OT.toast('No lines found in that file');

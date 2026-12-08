@@ -71,6 +71,10 @@ button svg,.ic{width:18px;height:18px;flex:none}
 .cbody h2{margin:0;font-size:16px;line-height:1.25;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cmeta{color:var(--mute);font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cmeta .due{color:var(--acc2)}
+.card.ch{grid-template-columns:44px minmax(0,1fr) auto;min-height:72px}
+.chn{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--mute);background:var(--panel2);border:1px solid var(--line)}
+.bkhead{justify-content:flex-start}.bkhead .back{background:transparent;border:0;padding:4px;min-height:40px;color:var(--ink);display:flex}.bkhead .back svg{width:24px;height:24px}
+.bkhead h1{margin:0 0 2px!important}.lib .mixbtn{margin-bottom:14px}
 .mbar{height:4px;border-radius:4px;background:var(--track);overflow:hidden;margin-top:4px}
 .mbar i{display:block;height:100%;background:var(--ok)}
 .card>.ic{color:var(--mute)}
@@ -247,8 +251,8 @@ piece.drag{z-index:9;transition:none!important;scale:1.08}
 <div id="app"><p style="padding:40px 20px;color:#9c9ca8" id="boot">Loading your courses…</p></div>
 <div id="layer"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script src="backup.js?v=1796767092"></script>
-<script src="vision.js?v=1796767092"></script>
+<script src="backup.js?v=1796767459"></script>
+<script src="vision.js?v=1796767459"></script>
 <script>
 {
 const $ = (s, r = document) => r.querySelector(s);
@@ -398,6 +402,12 @@ function stat(c, l) {
   return s.b >= 4 ? 'mas' : 'lrn';
 }
 function counts(c) {
+  if (c.isBook) {
+    const rs = c.chapters.map(counts), r = {total: 0, new: 0, due: 0, mas: 0, lrn: 0, learned: 0, solved: 0};
+    for (const x of rs) for (const k in r) r[k] += x[k] || 0;
+    r.next = rs.map(x => x.next).filter(Boolean).sort((a, b) => a - b)[0];
+    return r;
+  }
   const ls = pool(c), r = {total: ls.length, new: 0, due: 0, mas: 0, lrn: 0};
   for (const l of ls) r[stat(c, l)]++;
   r.learned = r.total - r.new;
@@ -535,11 +545,25 @@ function thumb(c) {
   return `<div class="thumb cg-wrap">${h}</div>`;
 }
 let showArch = false;
-const listed = () => COURSES.filter(c => !(O.deleted || []).includes(c.id));
-const isArch = c => (O.archived || []).includes(c.id);
-const isPaused = c => (O.paused || []).includes(c.id);
+let BOOKS = [];
+const has = (key, c) => (O[key] || []).includes(c.id) || !!(c.book && (O[key] || []).includes(c.book));
+const listed = () => COURSES.filter(c => !has('deleted', c));
+const books = () => BOOKS.filter(b => !has('deleted', b));
+const isArch = c => has('archived', c);
+const isPaused = c => has('paused', c);
+const findAny = id => COURSES.find(x => x.id === id) || BOOKS.find(x => x.id === id);
+/* a course with chapters: each chapter is a normal course (id "<book>~<n>"); the book groups them */
+function makeBook(src) {
+  const id = src.id, chs = [];
+  src.chapters.forEach((ch, k) => {
+    try { chs.push(prep({quizzes: [], notes: '', author: src.author || '', full: true, side: src.side, ...ch, id: `${id}~${k + 1}`, title: `${k + 1}. ${ch.title}`, short: ch.title, book: id, bookTitle: src.title, n: k + 1, mine: src.mine})); } catch (e) {}
+  });
+  COURSES.push(...chs);
+  return {id, title: src.title, author: src.author || '', side: src.side, isBook: true, chapters: chs, mine: src.mine, get fb() { return chs[0].fb; }, get lines() { return chs.flatMap(c => c.lines); }};
+}
 /* practice across courses: every due line of every course that isn't archived or paused, most overdue first */
-const mixCourses = () => listed().filter(c => !isArch(c) && !isPaused(c));
+let MIXB = null;  /* practice only this book's chapters */
+const mixCourses = () => listed().filter(c => !isArch(c) && !isPaused(c) && (!MIXB || c.book === MIXB));
 function mixQueue() {
   const now = Date.now();
   return mixCourses().flatMap(c => pool(c).filter(l => { const s = prog(c).lines[l.key]; return s && s.due <= now; }).map(l => ({c, i: l.i, due: prog(c).lines[l.key].due}))).sort((a, b) => a.due - b.due);
@@ -556,7 +580,7 @@ function viewHome() {
   ${all.length > 6 ? '<div class="search"><input id="q" type="search" placeholder="Search openings or moves" aria-label="Search courses"></div>' : ''}
   <div class="grid" id="grid"></div><div id="archBox"></div>${window.Backup ? '' : `<p class="sync">${esc(syncMsg)}</p>`}</main>`;
   const card = c => { const r = counts(c); return swRow(`<article class="card ${isPaused(c) ? 'paused' : ''}" data-c="${esc(c.id)}" tabindex="0" role="link" aria-label="${esc(c.title)}">${thumb(c)}<div class="cbody">
-      <h2>${esc(c.title)}</h2><span class="cmeta">${isPaused(c) ? '<span class="badge">Paused</span>' : ''}${c.side === 'w' ? 'White' : 'Black'} · ${r.learned}/${r.total} lines${r.due ? ` · <span class="due">${r.due} due</span>` : ''}${c.author ? ` · ${esc(c.author)}` : ''}</span>
+      <h2>${esc(c.title)}</h2><span class="cmeta">${isPaused(c) ? '<span class="badge">Paused</span>' : ''}${c.side === 'w' ? 'White' : 'Black'}${c.isBook ? ` · ${c.chapters.length} chapters` : ''} · ${r.learned}/${r.total} lines${r.due ? ` · <span class="due">${r.due} due</span>` : ''}${c.author ? ` · ${esc(c.author)}` : ''}</span>
       <div class="mbar" title="${r.learned} of ${r.total} lines learned"><i style="width:${(100 * r.learned / Math.max(1, r.total)).toFixed(1)}%"></i></div></div>${ICON.right}</article>`,
       isArch(c) ? `${ICON.restore}Restore` : `${ICON.archive}Archive`, `Delete${ICON.trash}`, `data-id="${esc(c.id)}"`, '', '',
       `<button data-a="0" style="background:${AMBER}">${isPaused(c) ? ICON.play + 'Resume' : ICON.pause + 'Pause'}</button><button data-a="1" style="background:${RED}">${ICON.trash}Delete</button>`); };
@@ -564,7 +588,7 @@ function viewHome() {
   const draw = () => {
     const qq = q.toLowerCase().replace(/\s+/g, '');
     const match = c => !qq || (c.title + c.author + c.lines.map(l => l.text).join('')).toLowerCase().replace(/\s+/g, '').includes(qq);
-    const all = listed(), act = all.filter(c => !isArch(c) && match(c)), arch = all.filter(c => isArch(c) && match(c));
+    const all = [...listed().filter(c => !c.book), ...books()], act = all.filter(c => !isArch(c) && match(c)), arch = all.filter(c => isArch(c) && match(c));
     $('.navr').textContent = `${all.length} course${all.length === 1 ? '' : 's'}`;
     $('#grid').innerHTML = act.length ? act.map(card).join('') : `<p class="sub">${qq ? 'No course matches that search.' : 'No courses here. Archived courses are below.'}</p>`;
     $('#archBox').innerHTML = arch.length ? `<button class="arch-h ${showArch ? 'on' : ''}" id="archT">${ICON.right}Archived · ${arch.length}</button>${showArch ? `<div class="grid">${arch.map(card).join('')}</div>` : ''}` : '';
@@ -579,7 +603,7 @@ function viewHome() {
   if ($('#q')) $('#q').oninput = e => { q = e.target.value; draw(); };
   const main = $('.lib');
   swipeable(main, row => {
-    const c = COURSES.find(x => x.id === row.dataset.id), was = isArch(c);
+    const c = findAny(row.dataset.id), was = isArch(c);
     return {
       right: {c: was ? BLUE : GREEN, act: () => { setCourse(c, 'archived', !was); draw(); toast(was ? 'Course restored' : 'Course archived', () => { setCourse(c, 'archived', was); draw(); }); }},
       left: {c: RED, act: del, btns: [
@@ -587,9 +611,9 @@ function viewHome() {
         {act: del, gone: true}]}
     };
     function del() {
-      const keep = JSON.parse(JSON.stringify(P[c.id]));
-      setCourse(c, 'deleted', true); P[c.id] = {lines: {}, quiz: {}}; save(c); draw();
-      toast('Course deleted', () => { setCourse(c, 'deleted', false); P[c.id] = keep; save(c); draw(); });
+      const cs = c.isBook ? c.chapters : [c], keep = cs.map(x => JSON.parse(JSON.stringify(P[x.id])));
+      setCourse(c, 'deleted', true); cs.forEach(x => { P[x.id] = {lines: {}, quiz: {}}; save(x); }); draw();
+      toast('Course deleted', () => { setCourse(c, 'deleted', false); cs.forEach((x, i) => { P[x.id] = keep[i]; save(x); }); draw(); });
     }
   });
   const open = e => { const k = e.target.closest('.card'); if (k) location.hash = k.dataset.c; };
@@ -741,6 +765,24 @@ function bindBoard() {
   bd.addEventListener('pointercancel', () => { if (drag && drag.pe) { drag.pe.classList.remove('drag'); drag.pe.style.transform = ''; } drag = null; });
 }
 
+/* ---------- a course with chapters ---------- */
+function viewBook(b) {
+  document.title = b.title;
+  const r = counts(b);
+  MIXB = b.id; const due = mixQueue().length, bnx = mixNext(); MIXB = null;
+  app.innerHTML = `<nav class="nav"><a class="logo" href="#"><b>♞</b>Opening Trainer</a><span class="pbar" style="visibility:hidden"></span><span class="navr">${b.chapters.length} chapters</span></nav>
+  <main class="lib"><div class="libh bkhead"><button class="back" id="bback" aria-label="All courses">${ICON.back}</button><div><h1>${esc(b.title)}</h1><span class="cmeta">${b.side === 'w' ? 'White' : 'Black'} · ${r.learned}/${r.total} lines learned${b.author ? ` · ${esc(b.author)}` : ''}</span></div></div>
+  <button class="mixbtn" id="bmix" ${due ? '' : 'disabled'}>${ICON.practice}<span><b>Practice</b><small>${due ? 'Due lines from every chapter' : bnx ? `All caught up. Next line due ${when(bnx)}` : 'Learn some lines first'}</small></span>${due ? `<span class="cnt">${due}</span>` : ''}</button>
+  <div class="grid chs">${b.chapters.map(c => { const x = counts(c); return `<article class="card ch" data-c="${esc(c.id)}" tabindex="0" role="link" aria-label="${esc(c.title)}"><span class="chn">${c.n}</span><div class="cbody">
+      <h2>${esc(c.short)}</h2><span class="cmeta">${x.learned}/${x.total} lines${x.due ? ` · <span class="due">${x.due} due</span>` : x.total && x.learned === x.total ? ' · ✓' : ''}</span>
+      <div class="mbar"><i style="width:${(100 * x.learned / Math.max(1, x.total)).toFixed(1)}%"></i></div></div>${ICON.right}</article>`; }).join('')}</div></main>`;
+  $('#bback').onclick = () => { location.hash = ''; };
+  $('#bmix').onclick = () => { location.hash = b.id + '~practice'; };
+  const go = e => { const k = e.target.closest('.card'); if (k) location.hash = k.dataset.c; };
+  $('.chs').addEventListener('click', go);
+  $('.chs').addEventListener('keydown', e => { if (e.key === 'Enter') go(e); });
+}
+
 /* ---------- trainer shell ---------- */
 function initials(s) { const w = (s || 'Coach').replace(/^(GM|IM|FM|WGM|CM)\s+/i, '').split(/\s+/); return (w[0][0] + (w[1] ? w[1][0] : '')).toUpperCase(); }
 function openCourse(c, mix) {
@@ -756,7 +798,7 @@ function openCourse(c, mix) {
       <div class="tbar"><button id="set" aria-label="Settings">${ICON.gear}</button><button id="hint"></button><span class="sp"></span><span class="rgrp" id="rgrp"><button id="modeBtn" aria-label="Mode" aria-haspopup="menu">${ICON.pad}</button><span class="navgrp"><button id="prev" aria-label="Previous move">${ICON.left}</button><button id="next" aria-label="Next move">${ICON.right}</button></span></span></div>
     </aside>
   </div>`;
-  $('#back').onclick = () => { location.hash = ''; };
+  $('#back').onclick = () => { location.hash = C && C.book && !MIX ? C.book : (MIXB || ''); };
   $('#lpick').onclick = e => { e.stopPropagation(); if (!MIX) linePicker(); };
   $('#set').onclick = e => { e.stopPropagation(); settings(); };
   $('#modeBtn').onclick = e => { e.stopPropagation(); if (!MIX) modeSheet($('#rgrp'), true); };
@@ -794,7 +836,7 @@ function renderModes() {
   if (!C || !$('#modes')) return;
   if (MIX) {
     const n = mixQueue().length;
-    $('#modes').innerHTML = `<div class="mixinfo">${ICON.practice}<span><b>Practice · all courses</b><small>${esc(C.title)}</small></span><span class="cnt">${n ? n + ' due' : '✓'}</span></div>`;
+    $('#modes').innerHTML = `<div class="mixinfo">${ICON.practice}<span><b>Practice · ${MIXB ? esc((BOOKS.find(b => b.id === MIXB) || {}).title || '') : 'all courses'}</b><small>${esc(C.title)}</small></span><span class="cnt">${n ? n + ' due' : '✓'}</span></div>`;
     $('#mname').innerHTML = ICON.practice + 'Practice';
     $('.cname').textContent = C.title;
     $('.ava').textContent = initials(C.author); $('.ava').title = C.author || '';
@@ -970,8 +1012,8 @@ function mixDone() {
   T.done = true; T.L = null; setPick(); playing(false); renderModes();
   B.fen = C.root.fen; B.orient = C.side; B.last = null; B.marks = {}; B.arrow = null; B.tg = []; B.sel = null; B.x = null; drawBoard(); setLineProg(0);
   const nx = mixNext();
-  say(`<p><b>All caught up.</b></p><p>No lines are due in your courses${nx ? `. The next one is due ${when(nx)}` : ''}.</p>`, `<div class="btns"><button class="pri" id="mx-home">Back to courses</button></div>`);
-  $('#mx-home').onclick = () => { location.hash = ''; };
+  say(`<p><b>All caught up.</b></p><p>No lines are due in ${MIXB ? 'this course' : 'your courses'}${nx ? `. The next one is due ${when(nx)}` : ''}.</p>`, `<div class="btns"><button class="pri" id="mx-home">${MIXB ? 'Back to chapters' : 'Back to courses'}</button></div>`);
+  $('#mx-home').onclick = () => { location.hash = MIXB || ''; };
 }
 function startItem() {
   if (T.mix) { C = T.mix[T.qi]; renderModes(); }
@@ -1180,8 +1222,11 @@ function puzzleSolved(mv, shown, dragged) {
 
 /* ---------- routing + boot ---------- */
 function route() {
-  const id = location.hash.slice(1), c = listed().find(x => x.id === id);
+  const id = decodeURIComponent(location.hash.slice(1)), c = listed().find(x => x.id === id), bk = books().find(x => x.id === id);
   if (window.Vision) Vision.stop();
+  if (!id.endsWith('~practice')) MIXB = null;
+  if (bk) { C = null; MIX = false; if (T) { T.tok++; clearInterval(T.clock); } T = null; closeLayer(); viewBook(bk); window.scrollTo(0, 0); return; }
+  if (id.endsWith('~practice')) { const b = books().find(x => x.id === id.slice(0, -9)); if (b) { MIXB = b.id; const q = mixQueue(); if (q.length) { openCourse(q[0].c, true); return; } location.hash = b.id; return; } }
   if (id === 'vision' && window.Vision) { C = null; MIX = false; if (T) { T.tok++; clearInterval(T.clock); } T = null; closeLayer(); Vision.open(); }
   else if ((id === 'settings' || id === 'backup') && window.Backup) { C = null; MIX = false; if (T) { T.tok++; clearInterval(T.clock); } T = null; closeLayer(); Backup.open(); }
   else if (id === 'practice') { const q = mixQueue(); if (q.length) openCourse(q[0].c, true); else { history.replaceState(null, '', location.pathname + location.search); viewHome(); } }
@@ -1206,7 +1251,7 @@ async function boot() {
   } catch (e) { $('#boot').textContent = 'The course files could not be loaded. Reload the page to try again.'; return; }
   /* your own courses: stored on this device (and in your private backup), never on the public site */
   let mine = []; try { mine = JSON.parse(localStorage.getItem('opening-trainer:courses') || '[]'); } catch (e) {}
-  for (const c of mine) { try { COURSES.push(prep({quizzes: [], notes: '', author: '', ...c, mine: true})); } catch (e) {} }
+  for (const c of mine) { try { if (c.chapters) BOOKS.push(makeBook({...c, mine: true})); else COURSES.push(prep({quizzes: [], notes: '', author: '', ...c, mine: true})); } catch (e) {} }
   route();
   connect();
 }
@@ -1217,7 +1262,7 @@ function bindPrefs(root) {
   root.querySelector('#o-arrows').onchange = e => { O.arrows = e.target.checked; saveOpts(); };
   root.querySelector('#o-speed').onchange = e => { O.speed = e.target.value; saveOpts(); };
 }
-const lineCount = c => { try { return buildLines(parsePGN(c.pgn).root, c.side, c.essentials).lines.length; } catch (e) { return 0; } };
+const lineCount = c => { if (c.chapters) return c.chapters.reduce((s, ch) => s + lineCount({...ch, side: c.side}), 0); try { return buildLines(parsePGN(c.pgn).root, c.side, c.essentials).lines.length; } catch (e) { return 0; } };
 window.OT = {app, esc, pieceHTML, ICON, courses: () => listed(), toast, prefsHTML, bindPrefs, lineCount};
 boot();
 }
