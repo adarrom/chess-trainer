@@ -956,6 +956,11 @@ function startItem() {
 }
 function nextItem() {
   if (T.mix) { if (T.qi + 1 >= T.q.length) return startMix(); T.qi++; return startItem(); }
+  /* while the course has lines you haven't learned, Next line goes to the next of those, in course order */
+  if (M !== 'puzzles' && T.L) {
+    const pr = prog(C), ls = pool(C), fresh = ls.filter(l => !pr.lines[l.key]);
+    if (fresh.length) { const k = ls.indexOf(T.L); return startMode('learn', (fresh.find(l => ls.indexOf(l) > k) || fresh[0]).i); }
+  }
   if (T.qi + 1 >= T.q.length) {
     if (M === 'learn') return startMode(counts(C).new ? 'learn' : 'practice');
     return startMode(M);
