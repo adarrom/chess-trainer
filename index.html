@@ -212,6 +212,8 @@ piece.drag{z-index:9;transition:none!important;scale:1.08}
 .pop .it:hover,.pop .it.cur{background:var(--panel2)}
 .pop .it .n{color:var(--mute);font-weight:800}
 .pop .it .tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.pop .it .tx .lnm,.pop .it .tx .lmv{display:block;overflow:hidden;text-overflow:ellipsis}
+.pop .it .tx .lmv{font-size:12px;font-weight:600;color:var(--mute)}
 .pop .grp{color:var(--mute);font-size:12px;font-weight:800;padding:10px 10px 4px}
 .pop .modes{display:flex}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--line)}
@@ -251,8 +253,8 @@ piece.drag{z-index:9;transition:none!important;scale:1.08}
 <div id="app"><p style="padding:40px 20px;color:#9c9ca8" id="boot">Loading your courses…</p></div>
 <div id="layer"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script src="backup.js?v=1796768811"></script>
-<script src="vision.js?v=1796768811"></script>
+<script src="backup.js?v=1796769596"></script>
+<script src="vision.js?v=1796769596"></script>
 <script>
 {
 const $ = (s, r = document) => r.querySelector(s);
@@ -334,7 +336,7 @@ function clean(c) {
   let t = null;
   /* a time is seconds + VID * (video number - 1): [B 0:25 v2] is 0:25 in the course's second video */
   const grab = (m, k, a, b, v) => { if (t === null) t = +a * 60 + +b + VID * ((+v || 1) - 1); return ''; };
-  c = (c || '').replace(/\[([BN]) (\d+):(\d{2})(?: v(\d+))?\]/g, grab).replace(/\[N\]/g, '');
+  c = (c || '').replace(/\[([BN]) (\d+):(\d{2})(?: v(\d+))?\]/g, grab).replace(/\[N\]/g, '').replace(/\[Name: [^\]]*\]/g, '');
   return {text: c.replace(/\s+/g, ' ').replace(/^[\s.,;:]+/, '').trim(), t};
 }
 const rich = s => esc(s).replace(/\[E\]/g, '<span class="tag">Engine</span>').replace(/FLAG(?: \(([^)]*)\))?:?/g, '<span class="tag f">Note</span>');
@@ -374,9 +376,11 @@ function buildLines(root, side, essList) {
     const own = t !== undefined;
     if (!own) t = ts.slice(0, s).reverse().find(x => x !== null);
     const sec = fb.children.length > 1 ? path.find(n => n.parent === fb) : null;
+    /* optional line name: a [Name: …] tag in a comment where the line starts */
+    const nm = path.slice(s).map(n => /\[Name: ([^\]]*)\]/.exec(n.comment || '')).find(Boolean);
     const br = path.filter(n => n.parent.children[0] !== n && n !== sec);
     lines.push({i: lines.length, key, nodes: path, s, t: t ?? null, section: sec ? lab(sec) : 'Main line', secNote: sec ? clean(sec.comment).text : '',
-      essential: ess ? ess.has(path.map(n => n.san).join(' ')) : own && br.length <= 1 && path.every(n => !/\[N/.test(n.comment) || /\[B/.test(n.comment)), text: moveText(path), short: moveText(path.slice(s))});
+      essential: ess ? ess.has(path.map(n => n.san).join(' ')) : own && br.length <= 1 && path.every(n => !/\[N/.test(n.comment) || /\[B/.test(n.comment)), text: moveText(path), short: moveText(path.slice(s)), name: nm ? nm[1].trim() : ''});
   }
   return {fb, lines};
 }
@@ -587,7 +591,7 @@ function viewHome() {
   let q = '';
   const draw = () => {
     const qq = q.toLowerCase().replace(/\s+/g, '');
-    const match = c => !qq || (c.title + c.author + c.lines.map(l => l.text).join('')).toLowerCase().replace(/\s+/g, '').includes(qq);
+    const match = c => !qq || (c.title + c.author + c.lines.map(l => l.text + (l.name || '')).join('')).toLowerCase().replace(/\s+/g, '').includes(qq);
     const all = [...listed().filter(c => !c.book), ...books()], act = all.filter(c => !isArch(c) && match(c)), arch = all.filter(c => isArch(c) && match(c));
     $('.navr').textContent = `${all.length} course${all.length === 1 ? '' : 's'}`;
     $('#grid').innerHTML = act.length ? act.map(card).join('') : `<p class="sub">${qq ? 'No course matches that search.' : 'No courses here. Archived courses are below.'}</p>`;
@@ -879,7 +883,7 @@ function linePicker() {
     p.onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; closeLayer(); T.q = C.quizzes.map((_, i) => i); T.qi = +b.dataset.p; startItem(); };
     return;
   }
-  const row = (l, arch) => swRow(`<button class="it ${T && T.L === l ? 'cur' : ''}" data-l="${l.i}" title="${esc(l.text)}"><span class="n">${arch ? '' : '#' + num(l)}</span><span class="tx">${esc(l.short)}</span><span class="tm">${l.t !== null ? fmtT(l.t) + (l.t >= VID ? ' <small>' + srcName(C, l.t) + '</small>' : '') : ''}</span>${!arch && stat(C, l) === 'due' ? '<span class="due">due</span>' : '<span></span>'}<span style="--lv:${LV[level(C, l)][1]}" title="${LV[level(C, l)][0]}">${arch ? '' : ring(level(C, l))}</span></button>`,
+  const row = (l, arch) => swRow(`<button class="it ${T && T.L === l ? 'cur' : ''}" data-l="${l.i}" title="${esc(l.text)}"><span class="n">${arch ? '' : '#' + num(l)}</span><span class="tx">${l.name ? `<b class="lnm">${esc(l.name)}</b><small class="lmv">${esc(l.short)}</small>` : esc(l.short)}</span><span class="tm">${l.t !== null ? fmtT(l.t) + (l.t >= VID ? ' <small>' + srcName(C, l.t) + '</small>' : '') : ''}</span>${!arch && stat(C, l) === 'due' ? '<span class="due">due</span>' : '<span></span>'}<span style="--lv:${LV[level(C, l)][1]}" title="${LV[level(C, l)][0]}">${arch ? '' : ring(level(C, l))}</span></button>`,
     arch ? `${ICON.restore}Restore` : `${ICON.archive}Archive`, arch ? `${ICON.restore}Restore` : `Archive${ICON.archive}`, `data-k="${l.i}"`,
     `<button class="swbtn ${arch ? 'keep' : ''}" data-tog="${l.i}" aria-label="${arch ? 'Restore' : 'Archive'} line">${arch ? 'Restore' : ICON.archive}</button>`, arch ? 'arch' : '');
   const draw = () => {
@@ -1055,7 +1059,7 @@ function startLine(L) {
   T.onUser = lineMove; T.hintFn = lineHint;
   const first = M === 'learn' && !Object.keys(prog(C).lines).length && T.qi === 0;
   if (M === 'learn') T.intro = (first ? `<p>Welcome! ${vids(C).length > 1 ? `This course combines ${vids(C).length} videos: ${vids(C).map(v => `<b>${esc(v.title || v.author)}</b>`).join(' and ')}. ` : C.video ? `This course follows ${esc(C.author || 'the coach')}'s video${C.videoTitle ? ` <b>${esc(C.videoTitle)}</b>` : ''}. ` : ''}You play ${C.side === 'w' ? 'White' : 'Black'}. ${C.video ? 'I\'ll explain each move, you play it' : 'Play each move'}, and the opponent replies by itself.</p>` : '') +
-    `<p><b>Line ${num(L)} · ${esc(L.short.length > 60 ? L.section : L.short)}</b>${L.t !== null ? ` <span class="dim">shown in the video at</span>${watch(C, L.t)}` : ''}</p>${L.s === 0 && L.secNote ? `<p>${rich(L.secNote)}</p>` : ''}`;
+    `<p><b>Line ${num(L)} · ${esc(L.name || (L.short.length > 60 ? L.section : L.short))}</b>${L.t !== null ? ` <span class="dim">shown in the video at</span>${watch(C, L.t)}` : ''}</p>${L.s === 0 && L.secNote ? `<p>${rich(L.secNote)}</p>` : ''}`;
   else T.intro = `<p><b>${MODES[M]} · ${MIX ? esc(C.title) + ' · ' : ''}Line ${num(L)}</b>${L.t !== null ? watch(C, L.t) : ''}</p><p class="dim">Play the course moves from memory.${M === 'time' ? ' You have 10 seconds per move.' : ''}</p>`;
   drawBoard(); setLineProg(0); autoPlay();
 }
