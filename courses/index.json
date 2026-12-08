@@ -18,6 +18,15 @@
   "quizzes": 30
  },
  {
+  "id": "kings-indian-course",
+  "title": "King's Indian Defense",
+  "author": "GM Igor Smirnov",
+  "videoTitle": "Punish 1.d4 With The King's Indian Defense [Key ATTACKING Ideas]",
+  "video": "https://youtu.be/rJ8LqYZZvnc",
+  "side": "b",
+  "quizzes": 15
+ },
+ {
   "id": "scandinavian-course",
   "title": "Beating the Scandinavian",
   "author": "GM Igor Smirnov",
