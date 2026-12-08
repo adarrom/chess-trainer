@@ -247,8 +247,8 @@ piece.drag{z-index:9;transition:none!important;scale:1.08}
 <div id="app"><p style="padding:40px 20px;color:#9c9ca8" id="boot">Loading your courses…</p></div>
 <div id="layer"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script src="backup.js?v=1796765194"></script>
-<script src="vision.js?v=1796765194"></script>
+<script src="backup.js?v=1796767092"></script>
+<script src="vision.js?v=1796767092"></script>
 <script>
 {
 const $ = (s, r = document) => r.querySelector(s);
@@ -387,7 +387,7 @@ function prep(c) {
 /* ---------- progress + sync ---------- */
 const prog = c => P[c.id];
 /* video courses teach every line in the video, so only courses without a video offer Essentials vs Full mastery */
-const depthOf = c => c.video ? 'full' : prog(c).depth;
+const depthOf = c => c.video || c.full ? 'full' : prog(c).depth;
 const archived = (c, l) => !!(prog(c).arch && prog(c).arch[l.key]);
 const pool = c => c.lines.filter(l => (depthOf(c) !== 'essentials' || l.essential) && !archived(c, l));
 const num = l => { const k = pool(C).indexOf(l); return k < 0 ? '\u2013' : k + 1; };
@@ -770,7 +770,7 @@ function openCourse(c, mix) {
   bindBoard();
   if (mix) return startMix();
   const r = counts(c);
-  if (!c.video && !prog(c).depth) { B.fen = c.root.fen; B.orient = c.side; drawBoard(); M = 'learn'; renderModes(); say(''); depthModal(() => startMode('learn')); }
+  if (!c.video && !c.full && !prog(c).depth) { B.fen = c.root.fen; B.orient = c.side; drawBoard(); M = 'learn'; renderModes(); say(''); depthModal(() => startMode('learn')); }
   else startMode(r.due ? 'practice' : (r.new ? 'learn' : 'drill'));
 }
 function setHintBtn(undo) { const h = $('#hint'); if (h) h.innerHTML = undo ? ICON.undo + 'Undo' : ICON.bulb + 'Hint'; }
@@ -806,7 +806,7 @@ function renderModes() {
   $('#modes').innerHTML = row('learn', 'discover new lines', `${r.learned}/${r.total}`, 'discovered') +
     row('practice', 'perfect your lines', r.due ? r.due : (r.learned ? '✓' : '–'), r.due ? 'due now' : (r.next ? 'next ' + when(r.next) : 'learn a line first')) +
     `<div class="mduo">${row('drill', 'random lines', '')}${row('time', 'beat the clock', '')}</div>` +
-    row('puzzles', C.video ? 'positions from the video' : 'positions from the lines', `${r.solved}/${C.quizzes.length}`, 'solved');
+    (C.quizzes.length ? row('puzzles', C.video ? 'positions from the video' : 'positions from the lines', `${r.solved}/${C.quizzes.length}`, 'solved') : '');
   $('#mname').innerHTML = ICON[M] + MODES[M];
   if ($('#sync')) $('#sync').textContent = dbRef ? 'Progress synced' : 'Saved in this browser';
 }
@@ -875,8 +875,8 @@ function modeSheet(anchor, up) {
     row('practice', r.due || (r.learned ? '✓' : ''), r.due ? 'due now' : r.learned ? (r.next ? 'next ' + when(r.next) : 'all caught up') : 'learn a line first', !r.learned) +
     row('drill', '', r.learned ? `${r.learned} line${r.learned > 1 ? 's' : ''}` : 'learn a line first', !r.learned) +
     row('time', '', r.learned ? '10 s a move' : 'learn a line first', !r.learned) +
-    row('puzzles', `${r.solved}/${C.quizzes.length}`, 'solved') +
-    (C.video ? '' : `<button class="dep" id="dep">Training depth<span>${ess ? 'Essentials' : 'Full mastery'}${ICON.right}</span></button>`) + '</div>', up);
+    (C.quizzes.length ? row('puzzles', `${r.solved}/${C.quizzes.length}`, 'solved') : '') +
+    (C.video || C.full ? '' : `<button class="dep" id="dep">Training depth<span>${ess ? 'Essentials' : 'Full mastery'}${ICON.right}</span></button>`) + '</div>', up);
   p.style.width = 'min(340px, calc(100vw - 24px))';
   if (up) { const a = anchor.getBoundingClientRect(); p.style.left = Math.max(12, a.right - p.offsetWidth) + 'px'; p.style.top = Math.max(8, a.top - p.offsetHeight - 8) + 'px'; }
   p.onclick = e => {
@@ -889,7 +889,7 @@ function settings() {
     <label class="opt">Design ${skinSelect()}</label>
     <label class="opt">Show the move arrow in Learn <input type="checkbox" class="sw" id="o-arrows" ${O.arrows ? 'checked' : ''}></label>
     <label class="opt">Opponent speed <select id="o-speed"><option value="fast">Fast</option><option value="normal">Normal</option><option value="slow">Slow</option></select></label>
-    ${C.video ? '' : `<label class="opt">Training depth <select id="o-depth"><option value="essentials">Essentials (${C.lines.filter(l => l.essential).length} lines)</option><option value="full">Full mastery (${C.lines.length} lines)</option></select></label>`}
+    ${C.video || C.full ? '' : `<label class="opt">Training depth <select id="o-depth"><option value="essentials">Essentials (${C.lines.filter(l => l.essential).length} lines)</option><option value="full">Full mastery (${C.lines.length} lines)</option></select></label>`}
     <div class="opt"><button id="o-about">About this course</button><button id="o-reset">Reset progress</button></div>`, true);
   $('#o-speed').value = O.speed; if ($('#o-depth')) $('#o-depth').value = prog(C).depth || 'essentials';
   $('#o-arrows').onchange = e => { O.arrows = e.target.checked; saveOpts(); };
@@ -1204,6 +1204,9 @@ async function boot() {
     let n = 0;
     COURSES = await Promise.all(idx.map(async m => { const c = await (await fetch(`courses/${encodeURIComponent(m.id)}.json`)).json(); $('#boot').textContent = `Loading courses… ${++n} of ${idx.length}`; return prep(c); }));
   } catch (e) { $('#boot').textContent = 'The course files could not be loaded. Reload the page to try again.'; return; }
+  /* your own courses: stored on this device (and in your private backup), never on the public site */
+  let mine = []; try { mine = JSON.parse(localStorage.getItem('opening-trainer:courses') || '[]'); } catch (e) {}
+  for (const c of mine) { try { COURSES.push(prep({quizzes: [], notes: '', author: '', ...c, mine: true})); } catch (e) {} }
   route();
   connect();
 }
@@ -1214,7 +1217,8 @@ function bindPrefs(root) {
   root.querySelector('#o-arrows').onchange = e => { O.arrows = e.target.checked; saveOpts(); };
   root.querySelector('#o-speed').onchange = e => { O.speed = e.target.value; saveOpts(); };
 }
-window.OT = {app, esc, pieceHTML, ICON, courses: () => listed(), toast, prefsHTML, bindPrefs};
+const lineCount = c => { try { return buildLines(parsePGN(c.pgn).root, c.side, c.essentials).lines.length; } catch (e) { return 0; } };
+window.OT = {app, esc, pieceHTML, ICON, courses: () => listed(), toast, prefsHTML, bindPrefs, lineCount};
 boot();
 }
 </script>

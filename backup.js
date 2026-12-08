@@ -4,7 +4,8 @@
    Loaded before the main script, so a restore can write localStorage and reload. */
 (() => {
   const PRE = 'opening-trainer:', TOK = 'ot-sync:token', GID = 'ot-sync:gist', BASE = 'ot-sync:base', EDIT = 'ot-sync:edit', LAST = 'ot-sync:last', ERR = 'ot-sync:err';
-  const FILE = 'chess-trainer-progress.json', API = 'https://api.github.com';
+  const FILE = 'chess-trainer-progress.json', CFILE = 'chess-trainer-courses.json', API = 'https://api.github.com';
+  const CK = PRE + 'courses', CDIRTY = 'ot-sync:cdirty';  /* your own courses: a separate Gist file, sent only when they change */
   const ls = window.localStorage, rawSet = Storage.prototype.setItem;
   const get = k => { try { return ls.getItem(k); } catch (e) { return null; } };
   const put = (k, v) => { try { rawSet.call(ls, k, String(v)); } catch (e) {} };
@@ -15,7 +16,8 @@
 
   /* ---------- what is saved ---------- */
   const keys = () => { const out = []; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.startsWith(PRE)) out.push(k); } return out.sort(); };
-  const snapshot = () => ({app: 'chess-trainer', v: 1, at: Date.now(), data: Object.fromEntries(keys().map(k => [k, get(k)]))});
+  const snapshot = (all = true) => ({app: 'chess-trainer', v: 1, at: Date.now(), data: Object.fromEntries(keys().filter(k => all || k !== CK).map(k => [k, get(k)]))});
+  const files = blob => { const f = {[FILE]: {content: JSON.stringify(blob)}}; if (get(CDIRTY)) f[CFILE] = {content: get(CK) || '[]'}; return f; };
   function hasProgress(data) {
     try {
       const p = JSON.parse(data[PRE + 'v1'] || '{}');
@@ -29,6 +31,7 @@
     for (const k of keys()) if (!(k in blob.data)) del(k);
     for (const [k, v] of Object.entries(blob.data)) if (k.startsWith(PRE) && typeof v === 'string') put(k, v);
     put(BASE, blob.at); put(EDIT, send ? blob.at + 1 : blob.at); put(LAST, Date.now()); del(ERR);
+    if (send) put(CDIRTY, 1); else del(CDIRTY);
     location.reload();
   }
 
@@ -36,7 +39,7 @@
   Storage.prototype.setItem = function (k, v) {
     const changed = this === ls && typeof k === 'string' && k.startsWith(PRE) && get(k) !== String(v);
     rawSet.call(this, k, v);
-    if (changed) { put(EDIT, Date.now()); schedule(); }
+    if (changed) { if (k === CK) put(CDIRTY, 1); put(EDIT, Date.now()); schedule(); }
   };
   function schedule(ms = 4000) { if (!get(TOK)) return; clearTimeout(timer); timer = setTimeout(push, ms); }
   const pending = () => +(get(EDIT) || 0) > +(get(BASE) || 0);
@@ -54,7 +57,11 @@
     if (!f) return null;
     const txt = f.truncated ? await (await fetch(f.raw_url)).text() : f.content;
     const blob = JSON.parse(txt);
-    return blob && blob.app === 'chess-trainer' && blob.data ? blob : null;
+    if (!blob || blob.app !== 'chess-trainer' || !blob.data) return null;
+    const cf = g.files[CFILE];
+    if (cf) blob.data[CK] = cf.truncated ? await (await fetch(cf.raw_url)).text() : cf.content;
+    else if (get(CK)) blob.data[CK] = get(CK);
+    return blob;
   }
   async function findGist() {
     for (let page = 1; page <= 5; page++) {
@@ -69,9 +76,10 @@
     if (busy || !get(TOK)) return;
     busy = true;
     try {
-      const blob = snapshot(), body = JSON.stringify({files: {[FILE]: {content: JSON.stringify(blob)}}});
-      if (get(GID)) await gh('/gists/' + get(GID), {method: 'PATCH', body});
-      else { const g = await gh('/gists', {method: 'POST', body: JSON.stringify({description: 'Chess Opening Trainer progress (backup)', public: false, files: {[FILE]: {content: JSON.stringify(blob)}}})}); put(GID, g.id); }
+      const blob = snapshot(false), fs = files(blob);
+      if (get(GID)) await gh('/gists/' + get(GID), {method: 'PATCH', body: JSON.stringify({files: fs})});
+      else { const g = await gh('/gists', {method: 'POST', body: JSON.stringify({description: 'Chess Opening Trainer progress (backup)', public: false, files: fs})}); put(GID, g.id); }
+      if (fs[CFILE]) del(CDIRTY);
       put(BASE, blob.at); if (+(get(EDIT) || 0) < blob.at) put(EDIT, blob.at);
       put(LAST, Date.now()); del(ERR);
     } catch (e) { put(ERR, e.message || 'Could not reach GitHub.'); }
@@ -95,7 +103,7 @@
     if (document.visibilityState === 'visible') { pull(); return; }
     if (!pending() || !get(TOK) || !get(GID)) return;
     clearTimeout(timer);
-    const blob = snapshot();
+    const blob = snapshot(false);
     try {
       fetch(API + '/gists/' + get(GID), {method: 'PATCH', keepalive: true, headers: {Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + get(TOK), 'Content-Type': 'application/json'},
         body: JSON.stringify({files: {[FILE]: {content: JSON.stringify(blob)}}})}).then(r => { if (r.ok) { put(BASE, blob.at); put(LAST, Date.now()); } }).catch(() => {});
@@ -146,6 +154,7 @@
     style();
     const app = window.OT.app, esc = window.OT.esc, tok = get(TOK);
     document.title = 'Settings';
+    let mine = []; try { mine = JSON.parse(get(CK) || '[]'); } catch (e) {}
     let box = '';
     if (!tok) {
       box = `<p>Your progress is saved to a private Gist in your GitHub account after every change, and loads back when you set this up again on a new phone or after reinstalling.</p>
@@ -163,6 +172,9 @@
     app.innerHTML = `<nav class="nav"><a class="logo" href="#"><b>♞</b>Opening Trainer</a><span class="pbar" style="visibility:hidden"></span><span class="navr"></span></nav>
       <main class="bk"><div class="bkh"><button class="back" id="bkback" aria-label="Back to your courses">${window.OT.ICON.back}</button><h1>Settings</h1></div>
       <h3>Training</h3><section>${window.OT.prefsHTML()}</section>
+      <h3>Your own courses</h3><p style="color:var(--mute);font-weight:600;margin:0 0 10px">Courses you add here stay on this device and in your private backup. They are never put on the public site.</p>
+      <section>${mine.length ? mine.map((c, i) => `<div class="opt"><span>${esc(c.title)} <small style="color:var(--mute)">· ${c.side === 'b' ? 'Black' : 'White'}</small></span><button class="ghost" data-rm="${i}">Remove</button></div>`).join('') : '<p style="margin:0 0 12px">No courses of your own yet.</p>'}
+        <div id="cform"></div><div class="row" style="margin-top:10px"><button id="cadd">Add a course file</button><input type="file" id="cfile" accept=".pgn,.json,application/json" hidden></div></section>
       <h3>Backup</h3><p style="color:var(--mute);font-weight:600;margin:0 0 10px">Progress is stored on this device. If the app is deleted from the Home Screen, iOS deletes it too, so keep a backup.</p>
       <section><h2>GitHub backup</h2>${box}</section>
       <section><h2>Backup file</h2><p>Save everything to a file (to Files, iCloud Drive or Notes), and load it back later.</p>
@@ -180,6 +192,29 @@
     if ($('#bkkeep')) $('#bkkeep').onclick = () => { conflict = null; put(EDIT, Date.now()); push(); };
     if ($('#bkoff')) $('#bkoff').onclick = () => { if (confirm('Stop backing up to GitHub on this device? The Gist stays in your account.')) { [TOK, GID, BASE, LAST, ERR].forEach(del); conflict = null; open(); } };
     $('#bkexp').onclick = exportFile;
+    app.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
+      const c = mine[+b.dataset.rm];
+      if (!confirm(`Remove “${c.title}” from this device? Its progress is removed too.`)) return;
+      mine.splice(+b.dataset.rm, 1); localStorage.setItem(CK, JSON.stringify(mine)); location.reload();
+    });
+    $('#cadd').onclick = () => $('#cfile').click();
+    $('#cfile').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      const txt = await f.text(); let c = null;
+      try { const j = JSON.parse(txt); if (j && j.pgn) c = j; } catch (err) {}
+      const add = c => {
+        const n = window.OT.lineCount(c);
+        if (!n) return window.OT.toast('No lines found in that file');
+        c.id = 'my-' + (c.id || c.title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').replace(/^my-/, '');
+        const all = mine.filter(x => x.id !== c.id); all.push(c);
+        try { localStorage.setItem(CK, JSON.stringify(all)); } catch (err) { return window.OT.toast('Not enough space on this device for that course'); }
+        window.OT.toast(`Added ${c.title}: ${n} lines`); setTimeout(() => location.reload(), 700);
+      };
+      if (c) return add({quizzes: [], notes: '', author: '', full: true, ...c, title: c.title || f.name.replace(/\.\w+$/, ''), side: c.side === 'b' ? 'b' : 'w'});
+      $('#cform').innerHTML = `<div class="opt">Title <input type="text" id="ctitle" value="${esc(f.name.replace(/\.\w+$/, ''))}" style="flex:1;max-width:60%;font:inherit;font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)"></div>
+        <div class="opt">You play <select id="cside"><option value="w">White</option><option value="b">Black</option></select></div><div class="row" style="margin-top:8px"><button class="pri" id="cok">Add course</button></div>`;
+      $('#cok').onclick = () => add({quizzes: [], notes: '', author: '', full: true, title: $('#ctitle').value.trim() || 'My course', side: $('#cside').value, pgn: txt});
+    };
     $('#bkimp').onclick = () => $('#bkfile').click();
     $('#bkfile').onchange = e => importFile(e.target.files[0]);
     window.scrollTo(0, 0);
