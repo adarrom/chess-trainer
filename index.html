@@ -442,11 +442,40 @@ function drawBoard(anim) {
     const a = disp(B.arrow[0]), b = disp(B.arrow[1]), dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
     svg.innerHTML = `<defs><marker id="ah" markerWidth="3.2" markerHeight="3.2" refX="1.6" refY="1.6" orient="auto"><path d="M0,0 L3.2,1.6 L0,3.2 z" fill="#15b06d"/></marker></defs><line x1="${a.x + .5}" y1="${a.y + .5}" x2="${b.x + .5 - dx / L * .42}" y2="${b.y + .5 - dy / L * .42}" stroke="#15b06d" stroke-width=".2" stroke-linecap="round" opacity=".8" marker-end="url(#ah)"/>`;
   } else svg.innerHTML = '';
-  if (anim && !reduce) {
+  if (anim && anim.from && !reduce) morph(el, anim.from);
+  else if (anim && !reduce) {
     const pe = el.querySelector(`[data-sq="${anim[1]}"] piece`);
     if (pe) { const a = disp(anim[0]), b = disp(anim[1]); pe.style.transform = `translate(${(a.x - b.x) * 100}%,${(a.y - b.y) * 100}%)`; pe.getBoundingClientRect(); pe.style.transition = 'transform .22s cubic-bezier(.2,.7,.3,1)'; pe.style.transform = ''; }
   }
   fixPieces();
+}
+/* stepping through moves: slide every piece that moved, fade out pieces that left, fade in pieces that came back */
+const MORPH = 'cubic-bezier(.25,.8,.35,1)';
+function morph(el, oldFen) {
+  const a = pieces(oldFen), b = pieces(B.fen), gone = [], came = [];
+  for (const sq in a) if (a[sq] !== b[sq]) gone.push(sq);
+  for (const sq in b) if (a[sq] !== b[sq]) came.push(sq);
+  const dist = (p, q) => Math.hypot(p.charCodeAt(0) - q.charCodeAt(0), p[1] - q[1]);
+  for (const to of came) {
+    const pe = el.querySelector(`[data-sq="${to}"] piece`); if (!pe) continue;
+    const from = gone.filter(sq => a[sq] === b[to]).sort((p, q) => dist(p, to) - dist(q, to))[0];
+    if (from) {
+      gone.splice(gone.indexOf(from), 1);
+      const s0 = disp(from), s1 = disp(to);
+      pe.style.zIndex = 4; pe.style.transform = `translate(${(s0.x - s1.x) * 100}%,${(s0.y - s1.y) * 100}%)`; pe.getBoundingClientRect();
+      pe.style.transition = `transform .3s ${MORPH}`; pe.style.transform = '';
+      pe.addEventListener('transitionend', () => { pe.style.zIndex = ''; }, {once: true});
+    } else {
+      pe.style.opacity = 0; pe.getBoundingClientRect(); pe.style.transition = 'opacity .3s ease'; pe.style.opacity = '';
+    }
+  }
+  for (const sq of gone) {
+    const cell = el.querySelector(`[data-sq="${sq}"]`); if (!cell) continue;
+    cell.insertAdjacentHTML('beforeend', pieceHTML(a[sq]));
+    const g = cell.lastElementChild; g.style.zIndex = 1; g.getBoundingClientRect();
+    g.style.transition = 'opacity .3s ease'; g.style.opacity = 0;
+    setTimeout(() => g.remove(), 320);
+  }
 }
 let pieceCheck = false;
 function fixPieces() {
@@ -717,9 +746,9 @@ function startLine(L) {
   drawBoard(); setLineProg(0); autoPlay();
 }
 function playNode(n, still) {
-  T.g.move(n.san, {sloppy: true}); B.fen = T.g.fen(); B.last = [n.from, n.to]; B.arrow = null; B.marks = {}; B.x = null; T.i++;
+  const old = B.fen; T.g.move(n.san, {sloppy: true}); B.fen = T.g.fen(); B.last = [n.from, n.to]; B.arrow = null; B.marks = {}; B.x = null; T.i++;
   T.hist.push({fen: B.fen, last: B.last});
-  drawBoard(still ? null : [n.from, n.to]); setLineProg(T.i / T.L.nodes.length);
+  drawBoard(still ? null : {from: old}); setLineProg(T.i / T.L.nodes.length);
 }
 async function autoPlay() {
   const tok = T.tok, L = T.L;
@@ -766,8 +795,8 @@ function lineHint() {
 function showWrong(mvFen, from, to, msgHTML, dragged) {
   T.err = {fen: T.g.fen(), last: B.last, marks: B.marks, arrow: B.arrow, said: T.said, from, to};
   T.frozen = true;
-  B.fen = mvFen; B.last = [from, to]; B.x = to; B.marks = {}; B.arrow = null; B.sel = null; B.tg = [];
-  drawBoard(dragged ? null : [from, to]);
+  const old = B.fen; B.fen = mvFen; B.last = [from, to]; B.x = to; B.marks = {}; B.arrow = null; B.sel = null; B.tg = [];
+  drawBoard(dragged ? null : {from: old});
   say(msgHTML, '<button class="try" id="try">Try again</button>', 'bad');
   T.said = T.err.said;
   $('#try').onclick = undoWrong;
@@ -776,8 +805,8 @@ function showWrong(mvFen, from, to, msgHTML, dragged) {
 function undoWrong() {
   if (!T || !T.frozen) return;
   const e = T.err; T.frozen = false;
-  B.fen = e.fen; B.last = e.last; B.x = null; B.marks = e.marks || {}; B.arrow = e.arrow;
-  drawBoard([e.to, e.from]); say(...e.said); setHintBtn(false);
+  const old = B.fen; B.fen = e.fen; B.last = e.last; B.x = null; B.marks = e.marks || {}; B.arrow = e.arrow;
+  drawBoard({from: old}); say(...e.said); setHintBtn(false);
 }
 function lineMove(from, to, dragged) {
   const n = T.L.nodes[T.i], test = new Chess(T.g.fen());
@@ -825,10 +854,10 @@ function browse(d) {
   const cur = T.hist.length - 1;
   const v = Math.max(0, Math.min(cur, (T.view === null ? cur : T.view) + d));
   T.view = v === cur ? null : v;
-  const h = T.hist[v];
+  const h = T.hist[v], old = B.fen;
   B.fen = h.fen; B.last = h.last; B.sel = null; B.tg = [];
   B.arrow = T.view === null && !T.done && M === 'learn' && T.L && O.arrows ? [T.L.nodes[T.i].from, T.L.nodes[T.i].to] : null;
-  drawBoard();
+  drawBoard(old !== B.fen ? {from: old} : null);
 }
 const norm = s => String(s).replace(/[+#!?]/g, '').replace(/0/g, 'O').trim();
 function startPuzzle(q) {
