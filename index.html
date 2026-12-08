@@ -120,8 +120,25 @@ button svg,.ic{width:18px;height:18px;flex:none}
 .tbar{display:flex;gap:8px;align-items:center;flex:none}
 .tbar .sp{flex:1}
 .tbar button{min-width:44px;min-height:44px}
-#modeBtn{display:none}
+.tbar .rgrp{display:flex;gap:8px;align-items:center}
+.tbar .navgrp{display:flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.tbar .navgrp button{border:0;border-radius:0;background:transparent}
+.tbar .navgrp button+button{border-left:1px solid var(--line)}
+#modeBtn{display:none;padding:0 12px}
+#modeBtn .ic{width:22px;height:22px}
 .side.playing #modeBtn{display:inline-flex}
+.shead .mname{background:transparent;border:0;padding:4px 6px;margin-left:-6px;min-height:36px;color:var(--ink)}
+.mmenu{display:flex;flex-direction:column;gap:2px}
+.mmenu .mi{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;text-align:left;justify-content:stretch;background:transparent;border:0;border-radius:10px;padding:10px 12px;min-height:52px}
+.mmenu .mi:hover{background:var(--panel2)}
+.mmenu .mi b{font-size:16px}
+.mmenu .mi .cnt{text-align:right;font-weight:800;font-size:15px;line-height:1.15}
+.mmenu .mi .cnt small{display:block;font-size:12px;font-weight:600;color:var(--mute)}
+.mmenu .mi.on{background:var(--acc);color:var(--accInk)}.mmenu .mi.on .cnt small{color:inherit;opacity:.8}
+.mmenu .mi.dim b,.mmenu .mi.dim>.ic{opacity:.55}
+.mmenu .dep{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;margin-top:6px;padding:14px 12px 8px;font-weight:800;min-height:48px}
+.mmenu .dep span{color:var(--mute);font-weight:700;display:flex;align-items:center;gap:4px}
+.mmenu .dep .ic{width:16px;height:16px}
 /* board */
 .bd{position:relative;width:100%;height:100%;border-radius:var(--boardR);cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none;container-type:inline-size;box-shadow:var(--frame)}
 .sqs{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);position:absolute;inset:0}
@@ -215,6 +232,7 @@ const ICON = {
   gear: sv('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>'),
   bulb: sv('<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>'),
   undo: sv('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
+  pad: sv('<rect x="2" y="6" width="20" height="12" rx="6"/><path d="M6.5 12h4M8.5 10v4"/><path d="M15 11h.01M18 13h.01" stroke-width="3"/>'),
   grid: sv('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'),
   left: sv('<path d="m15 18-6-6 6-6"/>', 2.4),
   right: sv('<path d="m9 18 6-6-6-6"/>', 2.4),
@@ -485,17 +503,18 @@ function openCourse(c) {
   <div class="stage">
     <div class="bzone"><div class="bd" id="bd"><div class="sqs cg-wrap" id="sqs"></div><svg class="arw" id="arw" viewBox="0 0 8 8"></svg></div></div>
     <aside class="side" id="side">
-      <div class="shead"><button class="back" id="back" aria-label="All courses">${ICON.back}</button><span class="mname" id="mname"></span><span class="cname">${esc(c.title)}</span><button id="lpick" aria-haspopup="listbox"></button></div>
+      <div class="shead"><button class="back" id="back" aria-label="All courses">${ICON.back}</button><button class="mname" id="mname" aria-label="Change mode"></button><span class="cname">${esc(c.title)}</span><button id="lpick" aria-haspopup="listbox"></button></div>
       <div class="coach"><div class="ava" title="${esc(c.author)}">${esc(initials(c.author))}</div><div class="bubble" id="bubble" aria-live="polite"></div></div>
       <div class="tl" id="tl"><i></i></div>
       <div class="modes" id="modes"></div>
-      <div class="tbar"><button id="set" aria-label="Settings">${ICON.gear}</button><button id="modeBtn">${ICON.grid}Mode</button><button id="hint"></button><span class="sp"></span><button id="prev" aria-label="Previous move">${ICON.left}</button><button id="next" aria-label="Next move">${ICON.right}</button></div>
+      <div class="tbar"><button id="set" aria-label="Settings">${ICON.gear}</button><button id="hint"></button><span class="sp"></span><span class="rgrp" id="rgrp"><button id="modeBtn" aria-label="Mode" aria-haspopup="menu">${ICON.pad}</button><span class="navgrp"><button id="prev" aria-label="Previous move">${ICON.left}</button><button id="next" aria-label="Next move">${ICON.right}</button></span></span></div>
     </aside>
   </div>`;
   $('#back').onclick = () => { location.hash = ''; };
   $('#lpick').onclick = e => { e.stopPropagation(); linePicker(); };
   $('#set').onclick = e => { e.stopPropagation(); settings(); };
-  $('#modeBtn').onclick = e => { e.stopPropagation(); modeSheet(); };
+  $('#modeBtn').onclick = e => { e.stopPropagation(); modeSheet($('#rgrp'), true); };
+  $('#mname').onclick = e => { e.stopPropagation(); modeSheet($('#mname')); };
   $('#hint').onclick = () => { if (!T) return; if (T.frozen) undoWrong(); else if (T.hintFn) T.hintFn(); };
   $('#prev').onclick = () => browse(-1);
   $('#next').onclick = () => browse(1);
@@ -569,9 +588,23 @@ function linePicker() {
   const p = popover($('#lpick'), html);
   p.onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; closeLayer(); const l = C.lines[+b.dataset.l]; startMode(stat(C, l) === 'new' ? 'learn' : (M === 'learn' ? 'practice' : M), l.i); };
 }
-function modeSheet() {
-  const p = popover($('#modeBtn'), `<div class="modes">${$('#modes').innerHTML}</div>`, true);
-  p.onclick = e => { const b = e.target.closest('[data-m]'); if (b) { closeLayer(); startMode(b.dataset.m); } };
+/* the mode menu, as on the toolbar's controller button: one row per mode, then the training depth */
+function modeSheet(anchor, up) {
+  const r = counts(C), ess = prog(C).depth !== 'full';
+  const row = (m, cnt, sub, dim) => `<button class="mi ${M === m ? 'on' : ''} ${dim && M !== m ? 'dim' : ''}" data-m="${m}" role="menuitem">${ICON[m]}<b>${MODES[m]}</b><span class="cnt">${cnt}<small>${sub}</small></span></button>`;
+  const p = popover(anchor, `<div class="mmenu" role="menu">` +
+    row('learn', `${r.learned}/${r.total}`, 'discovered') +
+    row('practice', r.due || (r.learned ? '✓' : ''), r.due ? 'due now' : r.learned ? (r.next ? 'next ' + when(r.next) : 'all caught up') : 'learn a line first', !r.learned) +
+    row('drill', '', r.learned ? `${r.learned} line${r.learned > 1 ? 's' : ''}` : 'learn a line first', !r.learned) +
+    row('time', '', r.learned ? '10 s a move' : 'learn a line first', !r.learned) +
+    row('puzzles', `${r.solved}/${C.quizzes.length}`, 'solved') +
+    `<button class="dep" id="dep">Training depth<span>${ess ? 'Essentials' : 'Full mastery'}${ICON.right}</span></button></div>`, up);
+  p.style.width = 'min(340px, calc(100vw - 24px))';
+  if (up) { const a = anchor.getBoundingClientRect(); p.style.left = Math.max(12, a.right - p.offsetWidth) + 'px'; p.style.top = Math.max(8, a.top - p.offsetHeight - 8) + 'px'; }
+  p.onclick = e => {
+    if (e.target.closest('#dep')) { closeLayer(); return depthModal(() => startMode(M)); }
+    const b = e.target.closest('[data-m]'); if (b) { closeLayer(); startMode(b.dataset.m); }
+  };
 }
 function settings() {
   popover($('#set'), `
@@ -611,11 +644,11 @@ function about() {
 }
 function depthModal(then) {
   const ess = C.lines.filter(l => l.essential).length;
-  let pick = 'essentials';
+  let pick = prog(C).depth || 'essentials';
   layer.innerHTML = `<div class="veil"></div><div class="modal" role="dialog" aria-modal="true"><h2>How deep do you want to go?</h2><p class="meta">${esc(C.title)} · ${C.lines.length} lines</p>
-    <button class="depth on" data-d="essentials"><b>Essentials</b><span>Most players start here · ${ess} lines</span></button>
-    <button class="depth" data-d="full"><b>Full mastery</b><span>Every line in the course · ${C.lines.length} lines</span></button>
-    <button class="pri wide" id="d-go">Start with Essentials</button><p class="meta" style="text-align:center;margin:10px 0 0">You can change this any time in settings</p></div>`;
+    <button class="depth ${pick === 'essentials' ? 'on' : ''}" data-d="essentials"><b>Essentials</b><span>Most players start here · ${ess} lines</span></button>
+    <button class="depth ${pick === 'full' ? 'on' : ''}" data-d="full"><b>Full mastery</b><span>Every line in the course · ${C.lines.length} lines</span></button>
+    <button class="pri wide" id="d-go">Start with ${pick === 'full' ? 'Full mastery' : 'Essentials'}</button><p class="meta" style="text-align:center;margin:10px 0 0">You can change this any time in settings</p></div>`;
   layer.querySelectorAll('.depth').forEach(b => b.onclick = () => { pick = b.dataset.d; layer.querySelectorAll('.depth').forEach(x => x.classList.toggle('on', x === b)); $('#d-go').textContent = pick === 'full' ? 'Start with Full mastery' : 'Start with Essentials'; });
   $('#d-go').onclick = () => { prog(C).depth = pick; save(C); closeLayer(); then(); };
 }
