@@ -243,6 +243,7 @@ piece.drag{z-index:9;transition:none!important;scale:1.08}
 <div id="app"><p style="padding:40px 20px;color:#9c9ca8" id="boot">Loading your courses…</p></div>
 <div id="layer"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="vision.js?v=1796761015"></script>
 <script>
 {
 const $ = (s, r = document) => r.querySelector(s);
@@ -546,7 +547,7 @@ function viewHome() {
   const all = listed();
   app.innerHTML = `<nav class="nav"><a class="logo" href="#"><b>♞</b>Opening Trainer</a><span class="pbar" style="visibility:hidden"></span><span class="navr">${all.length} course${all.length === 1 ? '' : 's'}</span></nav>
   <main class="lib"><h1>Your courses</h1>
-  <div id="mixBox"></div>
+  <div id="mixBox"></div><div id="visBox"></div>
   ${all.length > 6 ? '<div class="search"><input id="q" type="search" placeholder="Search openings or moves" aria-label="Search courses"></div>' : ''}
   <div class="grid" id="grid"></div><div id="archBox"></div><p class="sync">${esc(syncMsg)}</p></main>`;
   const card = c => { const r = counts(c); return swRow(`<article class="card ${isPaused(c) ? 'paused' : ''}" data-c="${esc(c.id)}" tabindex="0" role="link" aria-label="${esc(c.title)}">${thumb(c)}<div class="cbody">
@@ -566,6 +567,7 @@ function viewHome() {
     const n = mixQueue().length, nx = mixNext();
     $('#mixBox').innerHTML = `<button class="mixbtn" id="mix" ${n ? '' : 'disabled'}>${ICON.practice}<span><b>Practice</b><small>${n ? `Due lines from all your courses` : nx ? `All caught up. Next line due ${when(nx)}` : 'Learn some lines first'}</small></span>${n ? `<span class="cnt">${n}</span>` : ''}</button>`;
     $('#mix').onclick = () => { location.hash = 'practice'; };
+    if (window.Vision) { $('#visBox').innerHTML = Vision.card(); $('#vcard').onclick = () => { location.hash = 'vision'; }; }
     fixPieces();
   };
   draw();
@@ -1174,7 +1176,9 @@ function puzzleSolved(mv, shown, dragged) {
 /* ---------- routing + boot ---------- */
 function route() {
   const id = location.hash.slice(1), c = listed().find(x => x.id === id);
-  if (id === 'practice') { const q = mixQueue(); if (q.length) openCourse(q[0].c, true); else { history.replaceState(null, '', location.pathname + location.search); viewHome(); } }
+  if (window.Vision) Vision.stop();
+  if (id === 'vision' && window.Vision) { C = null; MIX = false; if (T) { T.tok++; clearInterval(T.clock); } T = null; closeLayer(); Vision.open(); }
+  else if (id === 'practice') { const q = mixQueue(); if (q.length) openCourse(q[0].c, true); else { history.replaceState(null, '', location.pathname + location.search); viewHome(); } }
   else if (c) openCourse(c); else viewHome();
   window.scrollTo(0, 0);
 }
@@ -1197,6 +1201,7 @@ async function boot() {
   route();
   connect();
 }
+window.OT = {app, esc, pieceHTML, ICON, courses: () => listed(), toast};
 boot();
 }
 </script>
