@@ -1,0 +1,20 @@
+[
+ {
+  "id": "alapin-course",
+  "title": "Alapin Sicilian (1.e4 c5 2.c3)",
+  "author": "GM Igor Smirnov",
+  "videoTitle": "The BEST Anti-Sicilian Opening With NO Theory",
+  "video": "https://youtu.be/Uw6iaUxzFw0",
+  "side": "w",
+  "quizzes": 23
+ },
+ {
+  "id": "alien-gambit-course",
+  "title": "Alien Gambit vs the Caro-Kann",
+  "author": "Community repertoire",
+  "videoTitle": "FULL Alien Gambit",
+  "video": "",
+  "side": "w",
+  "quizzes": 30
+ }
+]
