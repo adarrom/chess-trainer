@@ -2,7 +2,7 @@
 <html lang="en" data-skin="a">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Chess Opening Trainer</title>
 <meta name="claude:search" content="A chess opening trainer built from YouTube video courses. Pick a course, learn each line move by move while a coach explains it in a speech bubble, then practice lines from memory on a spaced-repetition schedule, drill against the clock and solve puzzles. A board with a coach panel of training modes, in five switchable designs, like an opening repertoire trainer.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -29,6 +29,7 @@
 :root[data-skin=e]{--font:Nunito,system-ui,sans-serif;--bg:#1f2633;--nav:#1a202b;--panel:#283142;--panel2:#323d51;--line:#3d4a61;--ink:#f2f5fa;--mute:#a3afc4;--acc:#ff6b5b;--accInk:#fff;--acc2:#ff8f83;--ok:#3ccf91;--lt:#e6ebf5;--dk:#7f93b8;--bub:#ffffff;--bubInk:#1f2633;--bubMute:#5d6a80;--link:#e0483a;--track:#323d51;--pop:#232b39;--r:18px;--bubR:22px 22px 22px 6px;--boardR:16px}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);overflow-x:clip}
 a{color:var(--acc2)}
 button,select,input{font-family:var(--font)}
@@ -48,7 +49,7 @@ button svg,.ic{width:18px;height:18px;flex:none}
 .skinsel{font-weight:700;font-size:13px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:34px}
 /* library */
 .lib{max-width:1180px;margin:0 auto;padding:36px max(3vw,16px) 60px}
-.lib h1{font-size:clamp(28px,4vw,44px);line-height:1.08;letter-spacing:-.02em;margin:0 0 6px;font-weight:800}
+.lib h1{font-size:clamp(24px,3vw,32px);line-height:1.1;letter-spacing:-.02em;margin:0 0 16px;font-weight:800}
 .lib .sub{color:var(--mute);margin:0 0 22px;font-size:16px}
 .skins{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px;align-items:center}
 .skins span{color:var(--mute);font-weight:700;font-size:13px;margin-right:4px}
@@ -56,19 +57,19 @@ button svg,.ic{width:18px;height:18px;flex:none}
 .skins button.on{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
 .search{display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap}
 .search input{flex:1;min-width:220px;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 16px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:20px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:calc(var(--r) + 4px);overflow:hidden;display:flex;flex-direction:column;cursor:pointer;transition:transform .15s,border-color .15s}
-.card:hover{border-color:var(--mute);transform:translateY(-2px)}
-.thumb{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:16/9;overflow:hidden;align-content:center;position:relative}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:10px}
+.card{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:14px;padding:10px 14px 10px 10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);cursor:pointer;min-height:84px}
+.card:hover{border-color:var(--mute)}
+.card:active{background:var(--panel2)}
+.thumb{display:grid;grid-template-columns:repeat(8,1fr);width:64px;height:64px;border-radius:8px;overflow:hidden;container-type:inline-size}
 .thumb .sq{aspect-ratio:1}
-.cbody{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
-.cbody h2{margin:0;font-size:20px;letter-spacing:-.01em;line-height:1.2}
-.by{color:var(--mute);font-size:13px;font-weight:700}
-.desc{color:var(--ink);opacity:.85;font-size:14px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:0}
-.cfoot{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:6px;gap:10px}
-.cfoot span{color:var(--mute);font-size:13px;font-weight:700}
-.mbar{height:6px;border-radius:6px;background:var(--track);overflow:hidden}
+.cbody{display:flex;flex-direction:column;gap:3px;min-width:0}
+.cbody h2{margin:0;font-size:16px;line-height:1.25;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmeta{color:var(--mute);font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmeta .due{color:var(--acc2)}
+.mbar{height:4px;border-radius:4px;background:var(--track);overflow:hidden;margin-top:4px}
 .mbar i{display:block;height:100%;background:var(--ok)}
+.card>.ic{color:var(--mute)}
 .sync{color:var(--mute);font-size:13px;margin-top:28px}
 /* trainer */
 .stage{display:grid;grid-template-columns:var(--bs) 400px;grid-template-areas:"board side";gap:28px;justify-content:center;padding:20px max(2vw,14px) 24px}
@@ -202,7 +203,7 @@ piece.drag{z-index:9;transition:none!important;scale:1.08}
   .shead .back{display:inline-flex;min-height:36px;padding:6px 10px;background:transparent}
   #modeBtn{display:inline-flex}
 }
-@media(prefers-reduced-motion:reduce){.pbar i,.card{transition:none}}
+@media(prefers-reduced-motion:reduce){.pbar i{transition:none}}
 </style>
 </head>
 <body>
@@ -399,24 +400,20 @@ function thumb(c) {
 function viewHome() {
   C = null; if (T) { T.tok++; clearInterval(T.clock); } T = null; document.title = 'Chess Opening Trainer'; closeLayer();
   app.innerHTML = `<nav class="nav"><a class="logo" href="#"><b>♞</b>Opening Trainer</a><span class="pbar" style="visibility:hidden"></span><span class="navr">${COURSES.length} course${COURSES.length === 1 ? '' : 's'}</span></nav>
-  <main class="lib"><h1>Your chess opening courses</h1><p class="sub">Learn every line with the coach, then lock it in with spaced-repetition practice.</p>
-  <div class="skins"><span>Design options</span>${Object.entries(SKINS).map(([k, v]) => `<button data-skin="${k}" class="${O.skin === k ? 'on' : ''}">${v}</button>`).join('')}</div>
-  <div class="search"><input id="q" type="search" placeholder="Search openings or moves, e.g. Alapin or c3" aria-label="Search courses"></div>
+  <main class="lib"><h1>Your courses</h1>
+  ${COURSES.length > 6 ? '<div class="search"><input id="q" type="search" placeholder="Search openings or moves" aria-label="Search courses"></div>' : ''}
   <div class="grid" id="grid"></div><p class="sync">${esc(syncMsg)}</p></main>`;
-  $('.skins').onclick = e => { const b = e.target.closest('[data-skin]'); if (b) setSkin(b.dataset.skin); };
   const draw = q => {
     q = (q || '').toLowerCase().replace(/\s+/g, '');
     const list = COURSES.filter(c => !q || (c.title + c.author + c.lines.map(l => l.text).join('')).toLowerCase().replace(/\s+/g, '').includes(q));
     $('#grid').innerHTML = list.length ? list.map(c => { const r = counts(c); return `<article class="card" data-c="${esc(c.id)}" tabindex="0" role="link" aria-label="${esc(c.title)}">${thumb(c)}<div class="cbody">
-      <h2>${esc(c.title)}</h2><span class="by">${esc(c.author || 'YouTube course')}</span>
-      <p class="desc">${esc(c.desc || (c.video ? `As taught in “${c.videoTitle || 'the video'}”: the main lines, the traps and the model games, move by move.` : `${c.lines.length} lines to learn move by move.`))}</p>
-      <div class="mbar" title="${r.learned} of ${r.total} lines learned"><i style="width:${(100 * r.learned / Math.max(1, r.total)).toFixed(1)}%"></i></div>
-      <div class="cfoot"><span>${c.lines.length} lines · ${c.quizzes.length} puzzles${r.due ? ` · ${r.due} due` : ''}</span><button class="pri" tabindex="-1">${r.learned ? 'Continue' : 'Start learning'}</button></div></div></article>`; }).join('')
+      <h2>${esc(c.title)}</h2><span class="cmeta">${c.side === 'w' ? 'White' : 'Black'} · ${r.learned}/${r.total} lines${r.due ? ` · <span class="due">${r.due} due</span>` : ''}${c.author ? ` · ${esc(c.author)}` : ''}</span>
+      <div class="mbar" title="${r.learned} of ${r.total} lines learned"><i style="width:${(100 * r.learned / Math.max(1, r.total)).toFixed(1)}%"></i></div></div>${ICON.right}</article>`; }).join('')
       : '<p class="sub">No course matches that search.</p>';
     fixPieces();
   };
   draw('');
-  $('#q').oninput = e => draw(e.target.value);
+  if ($('#q')) $('#q').oninput = e => draw(e.target.value);
   const open = e => { const k = e.target.closest('.card'); if (k) location.hash = k.dataset.c; };
   $('#grid').onclick = open;
   $('#grid').onkeydown = e => { if (e.key === 'Enter') open(e); };
