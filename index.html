@@ -253,8 +253,8 @@ piece.drag{z-index:9;transition:none!important;scale:1.08}
 <div id="app"><p style="padding:40px 20px;color:#9c9ca8" id="boot">Loading your courses…</p></div>
 <div id="layer"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script src="backup.js?v=1796769596"></script>
-<script src="vision.js?v=1796769596"></script>
+<script src="backup.js?v=1796770229"></script>
+<script src="vision.js?v=1796770229"></script>
 <script>
 {
 const $ = (s, r = document) => r.querySelector(s);
@@ -355,7 +355,7 @@ function watch(c, t) {
   const tag = vids(c).length > 1 ? ` <span class="vsrc">${srcName(c, t)}</span>` : '';
   return `<a class="watch" target="_blank" rel="noopener" href="${esc(v.url + (v.url.includes('?') ? '&' : '?') + 't=' + (t % VID))}">▶ ${fmtT(t)}${tag}</a>`;
 }
-function buildLines(root, side, essList) {
+function buildLines(root, side, essList, book) {
   const ess = essList && essList.length ? new Set(essList) : null;
   const isU = n => (n.ply % 2 === 1) === (side === 'w');
   let fb = root; while (fb.children.length === 1) fb = fb.children[0];
@@ -377,7 +377,9 @@ function buildLines(root, side, essList) {
     if (!own) t = ts.slice(0, s).reverse().find(x => x !== null);
     const sec = fb.children.length > 1 ? path.find(n => n.parent === fb) : null;
     /* optional line name: a [Name: …] tag in a comment where the line starts */
-    const nm = path.slice(s).map(n => /\[Name: ([^\]]*)\]/.exec(n.comment || '')).find(Boolean);
+    let nm = path.slice(s).map(n => /\[Name: ([^\]]*)\]/.exec(n.comment || '')).find(Boolean);
+    /* older book files carry the name as a plain comment on the line's first move */
+    if (!nm && book && clean(path[s].comment).text) nm = [0, clean(path[s].comment).text];
     const br = path.filter(n => n.parent.children[0] !== n && n !== sec);
     lines.push({i: lines.length, key, nodes: path, s, t: t ?? null, section: sec ? lab(sec) : 'Main line', secNote: sec ? clean(sec.comment).text : '',
       essential: ess ? ess.has(path.map(n => n.san).join(' ')) : own && br.length <= 1 && path.every(n => !/\[N/.test(n.comment) || /\[B/.test(n.comment)), text: moveText(path), short: moveText(path.slice(s)), name: nm ? nm[1].trim() : ''});
@@ -385,7 +387,7 @@ function buildLines(root, side, essList) {
   return {fb, lines};
 }
 function prep(c) {
-  const t = parsePGN(c.pgn), b = buildLines(t.root, c.side, c.essentials);
+  const t = parsePGN(c.pgn), b = buildLines(t.root, c.side, c.essentials, !!c.book);
   c.root = t.root; c.lines = b.lines; c.fb = b.fb; c.errors = t.errors;
   if (c.lines.filter(l => l.essential).length < 3) c.lines.forEach(l => l.essential = true);
   P[c.id] = P[c.id] || {lines: {}, quiz: {}};
