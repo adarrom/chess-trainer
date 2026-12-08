@@ -42,8 +42,9 @@ window.Vision = (() => {
       {id: 'u1l1', name: 'Find it', sub: 'Tap the square. Coordinates shown', kinds: ['find'], side: 'w', coords: true, n: 10, par: 3500},
       {id: 'u1l2', name: 'Find it', sub: 'Now without coordinates', kinds: ['find'], side: 'w', n: 12, par: 3000},
       {id: 'u1l3', name: 'Name it', sub: 'Pick the name of the square', kinds: ['name'], side: 'w', n: 12, par: 3000},
-      {id: 'u1l4', name: 'Find it as Black', sub: 'The board is turned around', kinds: ['find'], side: 'b', n: 12, par: 3500},
-      {id: 'u1l5', name: 'Name it as Black', sub: 'Pick the name, from Black’s side', kinds: ['name'], side: 'b', n: 12, par: 3500},
+      {id: 'u1l6', name: 'Find it as Black', sub: 'The board is turned around. Coordinates shown', kinds: ['find'], side: 'b', coords: true, n: 10, par: 3500},
+      {id: 'u1l4', name: 'Find it as Black', sub: 'Now without coordinates', kinds: ['find'], side: 'b', n: 12, par: 3500},
+      {id: 'u1l5', name: 'Name it as Black', sub: 'Pick the name of the square', kinds: ['name'], side: 'b', n: 12, par: 3500},
       {id: 'u1b', name: 'Boss: Flip', sub: 'Random side, 6 seconds each. Type the names', kinds: ['find', 'type'], side: 'x', n: 15, time: 6, boss: true, par: 3000}
     ]},
     {id: 'u2', name: 'Square sense', sub: 'Picture the board without seeing it', levels: [
@@ -58,7 +59,10 @@ window.Vision = (() => {
       {id: 'u3l2', name: 'Captures and checks', sub: 'x means takes, + means check', kinds: ['play'], filter: 'capcheck', side: 'w', n: 10, par: 5000},
       {id: 'u3l3', name: 'Castling and promotion', sub: 'O-O, O-O-O and e8=Q', kinds: ['play'], filter: 'special', side: 'w', n: 10, par: 5000},
       {id: 'u3l4', name: 'Which piece?', sub: 'Nbd2 and R1e1 name the piece that moves', kinds: ['play'], filter: 'disamb', side: 'w', n: 10, par: 6000},
-      {id: 'u3l5', name: 'As Black', sub: 'All kinds of moves, from Black’s side', kinds: ['play'], filter: 'any', side: 'b', n: 10, par: 6000},
+      {id: 'u3l5', name: 'Simple moves as Black', sub: 'Now from Black’s side: Nf6, e5, Bb4', kinds: ['play'], filter: 'simple', side: 'b', n: 10, par: 5000},
+      {id: 'u3l6', name: 'Captures and checks as Black', sub: 'x means takes, + means check', kinds: ['play'], filter: 'capcheck', side: 'b', n: 10, par: 5000},
+      {id: 'u3l7', name: 'Castling and promotion as Black', sub: 'O-O, O-O-O and e1=Q', kinds: ['play'], filter: 'special', side: 'b', n: 10, par: 5000},
+      {id: 'u3l8', name: 'Which piece? as Black', sub: 'Nbd7 and R8e8 name the piece that moves', kinds: ['play'], filter: 'disamb', side: 'b', n: 10, par: 6000},
       {id: 'u3b', name: 'Boss: Read fast', sub: 'Random side, 8 seconds each', kinds: ['play'], filter: 'any', side: 'x', n: 12, time: 8, boss: true, par: 5000}
     ]}
   ];
@@ -71,11 +75,11 @@ window.Vision = (() => {
   const starsOf = id => S.stars[id] || 0;
   function unlocked(l) {
     const k = LEVELS.findIndex(x => x.id === l.id);
-    return k === 0 || starsOf(LEVELS[k - 1].id) > 0;
+    return k === 0 || starsOf(l.id) > 0 || starsOf(LEVELS[k - 1].id) > 0;
   }
   const nextLevel = () => LEVELS.find(l => unlocked(l) && !starsOf(l.id)) || null;
   const rushOpen = () => starsOf('u1l2') > 0;
-  const blackOpen = () => starsOf('u1l4') > 0;
+  const blackOpen = () => starsOf('u1l6') > 0 || starsOf('u1l4') > 0;
   const totalStars = () => LEVELS.reduce((s, l) => s + starsOf(l.id), 0);
 
   /* ---------- weak squares: wrong or slow squares come up more often ---------- */
@@ -247,7 +251,12 @@ window.Vision = (() => {
 .hearts.hit{animation:vshake .4s}
 @keyframes vshake{20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
 .vmeta{display:flex;justify-content:space-between;align-items:center;min-height:24px;font-weight:800;font-size:14px;color:var(--mute)}
-.vcombo{color:#f5a524;transition:transform .15s;transform-origin:left center}.vcombo.pop{transform:scale(1.25)}
+.vside{display:inline-flex;align-items:center;gap:8px;padding:4px 16px 4px 5px;border-radius:22px;font-size:15px;font-weight:800;white-space:nowrap}
+.vside.w{background:#eef1f7;color:#1d2330}.vside.b{background:#0c0f15;color:#eef1f7;box-shadow:inset 0 0 0 1.5px #59647a}
+.vside i{display:block;width:32px;height:32px;border-radius:50%;background:#c3cad8;padding:2px}.vside.b i{background:#9aa4b8}
+.vside piece{position:relative!important;display:block;width:28px!important;height:28px!important;transform:none!important;left:auto!important;top:auto!important}
+#vside{display:flex;justify-content:center;min-height:40px}.vplay.nb #vside{display:none}
+.vcombo{color:#f5a524;white-space:nowrap;transition:transform .15s;transform-origin:left center}.vcombo.vpop{transform:scale(1.25)}
 .vclock{height:6px;border-radius:6px;background:var(--track);overflow:hidden}.vclock i{display:block;height:100%;background:#f5a524;width:100%}
 .vq{text-align:center;min-height:86px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px}
 .vq .big{font-size:clamp(40px,12vw,64px);font-weight:800;letter-spacing:-.02em;line-height:1.05}
@@ -355,6 +364,7 @@ window.Vision = (() => {
       <div class="vclock" id="vcl" style="visibility:hidden"><i id="vci"></i></div>
       <div class="vq" id="vq"></div>
       <div class="vbd" id="vbw"><div class="bd" id="vbd"><div class="sqs cg-wrap" id="vsqs"></div></div></div>
+      <div id="vside"></div>
       <div id="va"></div></div>`;
     $('#vx').onclick = () => { stop(); open(); };
     bindBoard();
@@ -396,7 +406,9 @@ window.Vision = (() => {
     bw.style.display = q.board ? '' : 'none';
     $('.vplay').classList.toggle('nb', !q.board);
     va.className = ''; va.innerHTML = '';
-    const bs = q.orient === 'b' ? ' · from Black’s side' : '';
+    const bs = '';
+    const sd = q.board ? q.orient || 'w' : '';
+    $('#vside').innerHTML = sd ? `<span class="vside ${sd}"><i class="cg-wrap">${ot().pieceHTML(sd === 'w' ? 'K' : 'k')}</i>You’re ${sd === 'w' ? 'White' : 'Black'}</span>` : '';
     if (q.kind === 'find') vq.innerHTML = `<span class="lab">Tap the square${bs}</span><span class="big">${q.sq}</span>`;
     else if (q.kind === 'name') vq.innerHTML = `<span class="lab">Which square is marked?${bs}</span><span class="mid">&nbsp;</span>`;
     else if (q.kind === 'type') vq.innerHTML = `<span class="lab">Type the marked square${bs}</span><span class="vtyped" id="vty">_ _</span>`;
@@ -525,7 +537,7 @@ window.Vision = (() => {
       if (why) vq.insertAdjacentHTML('beforeend', `<span class="lab">${ot().esc(why)}</span>`);
     }
     const co = $('#vco'); co.textContent = G.combo >= 2 ? `🔥 ${G.combo} in a row${G.combo >= 3 ? ` ×${Math.min(3, 1 + Math.floor(G.combo / 3) * .5)}` : ''}` : '';
-    co.classList.remove('pop'); void co.offsetWidth; if (ok && G.combo >= 2) co.classList.add('pop');
+    co.classList.remove('vpop'); void co.offsetWidth; if (ok && G.combo >= 2) co.classList.add('vpop');
     $('#vsc').textContent = G.score;
     if (!G.l.rush) $('#vpi').style.width = (100 * G.i / (G.l.n || 10)) + '%';
     G.wait = setTimeout(() => { if (!G || G.dead) return; G.marks = null; next(); }, ok ? (G.l.rush ? 220 : 520) : (G.l.rush ? 700 : 1500));
