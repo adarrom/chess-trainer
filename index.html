@@ -330,7 +330,9 @@ function prep(c) {
 
 /* ---------- progress + sync ---------- */
 const prog = c => P[c.id];
-const pool = c => c.lines.filter(l => prog(c).depth !== 'essentials' || l.essential);
+/* video courses teach every line in the video, so only courses without a video offer Essentials vs Full mastery */
+const depthOf = c => c.video ? 'full' : prog(c).depth;
+const pool = c => c.lines.filter(l => depthOf(c) !== 'essentials' || l.essential);
 const num = l => { const k = pool(C).indexOf(l); return k < 0 ? '\u2013' : k + 1; };
 function stat(c, l) {
   const s = prog(c).lines[l.key];
@@ -522,7 +524,7 @@ function openCourse(c) {
   setHintBtn(false);
   bindBoard();
   const r = counts(c);
-  if (!prog(c).depth) { B.fen = c.root.fen; B.orient = c.side; drawBoard(); M = 'learn'; renderModes(); say(''); depthModal(() => startMode('learn')); }
+  if (!c.video && !prog(c).depth) { B.fen = c.root.fen; B.orient = c.side; drawBoard(); M = 'learn'; renderModes(); say(''); depthModal(() => startMode('learn')); }
   else startMode(r.due ? 'practice' : (r.new ? 'learn' : 'drill'));
 }
 function setHintBtn(undo) { const h = $('#hint'); if (h) h.innerHTML = undo ? ICON.undo + 'Undo' : ICON.bulb + 'Hint'; }
@@ -598,7 +600,7 @@ function modeSheet(anchor, up) {
     row('drill', '', r.learned ? `${r.learned} line${r.learned > 1 ? 's' : ''}` : 'learn a line first', !r.learned) +
     row('time', '', r.learned ? '10 s a move' : 'learn a line first', !r.learned) +
     row('puzzles', `${r.solved}/${C.quizzes.length}`, 'solved') +
-    `<button class="dep" id="dep">Training depth<span>${ess ? 'Essentials' : 'Full mastery'}${ICON.right}</span></button></div>`, up);
+    (C.video ? '' : `<button class="dep" id="dep">Training depth<span>${ess ? 'Essentials' : 'Full mastery'}${ICON.right}</span></button>`) + '</div>', up);
   p.style.width = 'min(340px, calc(100vw - 24px))';
   if (up) { const a = anchor.getBoundingClientRect(); p.style.left = Math.max(12, a.right - p.offsetWidth) + 'px'; p.style.top = Math.max(8, a.top - p.offsetHeight - 8) + 'px'; }
   p.onclick = e => {
@@ -611,12 +613,12 @@ function settings() {
     <label class="opt">Design ${skinSelect()}</label>
     <label class="opt">Show the move arrow in Learn <input type="checkbox" class="sw" id="o-arrows" ${O.arrows ? 'checked' : ''}></label>
     <label class="opt">Opponent speed <select id="o-speed"><option value="fast">Fast</option><option value="normal">Normal</option><option value="slow">Slow</option></select></label>
-    <label class="opt">Training depth <select id="o-depth"><option value="essentials">Essentials (${C.lines.filter(l => l.essential).length} lines)</option><option value="full">Full mastery (${C.lines.length} lines)</option></select></label>
+    ${C.video ? '' : `<label class="opt">Training depth <select id="o-depth"><option value="essentials">Essentials (${C.lines.filter(l => l.essential).length} lines)</option><option value="full">Full mastery (${C.lines.length} lines)</option></select></label>`}
     <div class="opt"><button id="o-about">About this course</button><button id="o-reset">Reset progress</button></div>`, true);
-  $('#o-speed').value = O.speed; $('#o-depth').value = prog(C).depth || 'essentials';
+  $('#o-speed').value = O.speed; if ($('#o-depth')) $('#o-depth').value = prog(C).depth || 'essentials';
   $('#o-arrows').onchange = e => { O.arrows = e.target.checked; saveOpts(); };
   $('#o-speed').onchange = e => { O.speed = e.target.value; saveOpts(); };
-  $('#o-depth').onchange = e => { prog(C).depth = e.target.value; save(C); renderModes(); };
+  if ($('#o-depth')) $('#o-depth').onchange = e => { prog(C).depth = e.target.value; save(C); renderModes(); };
   $('#o-about').onclick = () => about();
   $('#o-reset').onclick = e => {
     if (e.target.dataset.sure) { P[C.id] = {lines: {}, quiz: {}, depth: prog(C).depth}; save(C); closeLayer(); startMode('learn'); }
@@ -673,7 +675,7 @@ function startMode(mode, one) {
 function emptyState() {
   T.done = true; T.L = null; setPick(); playing(false);
   B.fen = C.root.fen; B.orient = C.side; B.last = null; B.marks = {}; B.arrow = null; B.tg = []; B.sel = null; B.x = null; drawBoard(); setLineProg(0);
-  const r = counts(C), ess = prog(C).depth === 'essentials';
+  const r = counts(C), ess = depthOf(C) === 'essentials';
   const body = M === 'learn'
     ? `<p><b>You've discovered every line${ess ? ' in Essentials' : ''}.</b></p><p>${r.due ? `${r.due} line${r.due > 1 ? 's are' : ' is'} due for practice.` : 'Practice them as they come due, or drill them any time.'}${ess ? ' Switch to Full mastery in settings to learn the rest.' : ''}</p>`
     : `<p><b>All caught up.</b></p><p>No lines are due right now${r.next ? `. The next one is due ${when(r.next)}` : ''}. Learn new lines, or drill the ones you know.</p>`;
