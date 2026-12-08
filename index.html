@@ -49,6 +49,10 @@ button svg,.ic{width:18px;height:18px;flex:none}
 .skinsel{font-weight:700;font-size:13px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:34px}
 /* library */
 .lib{max-width:1180px;margin:0 auto;padding:36px max(3vw,16px) 60px}
+.libh{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px}.libh h1{margin:0!important}
+.gearbtn{position:relative;display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:50%;color:var(--mute);background:var(--panel);border:1px solid var(--line)}
+.gearbtn svg{width:22px;height:22px}.gearbtn:hover{color:var(--ink)}
+.gearbtn.alert::after{content:"";position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 2px var(--bg)}
 .lib h1{font-size:clamp(24px,3vw,32px);line-height:1.1;letter-spacing:-.02em;margin:0 0 16px;font-weight:800}
 .lib .sub{color:var(--mute);margin:0 0 22px;font-size:16px}
 .skins{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px;align-items:center}
@@ -243,8 +247,8 @@ piece.drag{z-index:9;transition:none!important;scale:1.08}
 <div id="app"><p style="padding:40px 20px;color:#9c9ca8" id="boot">Loading your courses…</p></div>
 <div id="layer"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script src="backup.js?v=1796763248"></script>
-<script src="vision.js?v=1796763248"></script>
+<script src="backup.js?v=1796765194"></script>
+<script src="vision.js?v=1796765194"></script>
 <script>
 {
 const $ = (s, r = document) => r.querySelector(s);
@@ -265,7 +269,7 @@ const ICON = {
   drill: sv('<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>'),
   time: sv('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>'),
   puzzles: sv('<path d="M19.4 13a2.5 2.5 0 1 0 0-3H17V6a1 1 0 0 0-1-1h-3.5V4.6a2.5 2.5 0 1 0-5 0V5H4a1 1 0 0 0-1 1v3.5h.6a2.5 2.5 0 1 1 0 5H3V18a1 1 0 0 0 1 1h3.5v-.6a2.5 2.5 0 1 1 5 0v.6H16a1 1 0 0 0 1-1v-5z"/>'),
-  gear: sv('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>'),
+  gear: sv('<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>'),
   bulb: sv('<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>'),
   undo: sv('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
   pad: sv('<rect x="2" y="6" width="20" height="12" rx="6"/><path d="M6.5 12h4M8.5 10v4"/><path d="M15 11h.01M18 13h.01" stroke-width="3"/>'),
@@ -547,10 +551,10 @@ function viewHome() {
   C = null; MIX = false; if (T) { T.tok++; clearInterval(T.clock); } T = null; document.title = 'Chess Opening Trainer'; closeLayer();
   const all = listed();
   app.innerHTML = `<nav class="nav"><a class="logo" href="#"><b>♞</b>Opening Trainer</a><span class="pbar" style="visibility:hidden"></span><span class="navr">${all.length} course${all.length === 1 ? '' : 's'}</span></nav>
-  <main class="lib"><h1>Your courses</h1>
+  <main class="lib"><div class="libh"><h1>Your courses</h1>${window.Backup ? `<a class="gearbtn ${Backup.alert() ? 'alert' : ''}" href="#settings" aria-label="Settings">${ICON.gear}</a>` : ''}</div>
   <div id="mixBox"></div><div id="visBox"></div>
   ${all.length > 6 ? '<div class="search"><input id="q" type="search" placeholder="Search openings or moves" aria-label="Search courses"></div>' : ''}
-  <div class="grid" id="grid"></div><div id="archBox"></div><p class="sync">${window.Backup ? `<a href="#backup" class="bk-line">${esc(Backup.line())}</a>` : esc(syncMsg)}</p></main>`;
+  <div class="grid" id="grid"></div><div id="archBox"></div>${window.Backup ? '' : `<p class="sync">${esc(syncMsg)}</p>`}</main>`;
   const card = c => { const r = counts(c); return swRow(`<article class="card ${isPaused(c) ? 'paused' : ''}" data-c="${esc(c.id)}" tabindex="0" role="link" aria-label="${esc(c.title)}">${thumb(c)}<div class="cbody">
       <h2>${esc(c.title)}</h2><span class="cmeta">${isPaused(c) ? '<span class="badge">Paused</span>' : ''}${c.side === 'w' ? 'White' : 'Black'} · ${r.learned}/${r.total} lines${r.due ? ` · <span class="due">${r.due} due</span>` : ''}${c.author ? ` · ${esc(c.author)}` : ''}</span>
       <div class="mbar" title="${r.learned} of ${r.total} lines learned"><i style="width:${(100 * r.learned / Math.max(1, r.total)).toFixed(1)}%"></i></div></div>${ICON.right}</article>`,
@@ -1179,7 +1183,7 @@ function route() {
   const id = location.hash.slice(1), c = listed().find(x => x.id === id);
   if (window.Vision) Vision.stop();
   if (id === 'vision' && window.Vision) { C = null; MIX = false; if (T) { T.tok++; clearInterval(T.clock); } T = null; closeLayer(); Vision.open(); }
-  else if (id === 'backup' && window.Backup) { C = null; MIX = false; if (T) { T.tok++; clearInterval(T.clock); } T = null; closeLayer(); Backup.open(); }
+  else if ((id === 'settings' || id === 'backup') && window.Backup) { C = null; MIX = false; if (T) { T.tok++; clearInterval(T.clock); } T = null; closeLayer(); Backup.open(); }
   else if (id === 'practice') { const q = mixQueue(); if (q.length) openCourse(q[0].c, true); else { history.replaceState(null, '', location.pathname + location.search); viewHome(); } }
   else if (c) openCourse(c); else viewHome();
   window.scrollTo(0, 0);
@@ -1203,7 +1207,14 @@ async function boot() {
   route();
   connect();
 }
-window.OT = {app, esc, pieceHTML, ICON, courses: () => listed(), toast};
+const prefsHTML = () => `<label class="opt">Design ${skinSelect().replace(/Design: /g, "")}</label>
+  <label class="opt">Show the move arrow in Learn <input type="checkbox" class="sw" id="o-arrows" ${O.arrows ? 'checked' : ''}></label>
+  <label class="opt">Opponent speed <select id="o-speed">${['fast', 'normal', 'slow'].map(v => `<option value="${v}" ${O.speed === v ? 'selected' : ''}>${v[0].toUpperCase() + v.slice(1)}</option>`).join('')}</select></label>`;
+function bindPrefs(root) {
+  root.querySelector('#o-arrows').onchange = e => { O.arrows = e.target.checked; saveOpts(); };
+  root.querySelector('#o-speed').onchange = e => { O.speed = e.target.value; saveOpts(); };
+}
+window.OT = {app, esc, pieceHTML, ICON, courses: () => listed(), toast, prefsHTML, bindPrefs};
 boot();
 }
 </script>

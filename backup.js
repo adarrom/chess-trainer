@@ -117,9 +117,10 @@
     if (pending()) return 'Backing up to GitHub…';
     return 'Backed up to GitHub ' + (get(LAST) ? ago(+get(LAST)) : '') + ' ›';
   }
+  const alert = () => !!(get(TOK) && (get(ERR) || conflict));
   function refresh() {
-    document.querySelectorAll('.bk-line').forEach(el => { el.textContent = line(); });
-    if (location.hash === '#backup' && window.OT) open();
+    document.querySelectorAll('.gearbtn').forEach(el => el.classList.toggle('alert', alert()));
+    if (location.hash === '#settings' && window.OT && !document.activeElement.closest('.bk input')) open();
   }
 
   /* ---------- page ---------- */
@@ -128,7 +129,11 @@
     if (css) return; css = true;
     const s = document.createElement('style');
     s.textContent = `.bk{max-width:620px;margin:0 auto;padding:18px 16px calc(40px + env(safe-area-inset-bottom))}
-.bk h1{margin:0 0 4px}.bk>p{color:var(--mute);font-weight:600;margin:0 0 18px}
+.bkh{display:flex;align-items:center;gap:10px;margin:0 0 16px}.bkh h1{margin:0;font-size:clamp(24px,3vw,32px);font-weight:800;letter-spacing:-.02em}
+.bkh .back{background:transparent;border:0;padding:6px;min-height:40px;color:var(--ink);display:flex}.bkh .back svg{width:24px;height:24px}
+.bk h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:22px 0 8px}
+.bk .opt{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:46px;font-weight:700;border-bottom:1px solid var(--line)}.bk .opt:last-child{border-bottom:0}
+.bk .opt select{font:inherit;font-size:15px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
 .bk section{background:var(--panel);border:1px solid var(--line);border-radius:var(--r,14px);padding:16px;margin:0 0 14px}
 .bk h2{font-size:17px;margin:0 0 6px}.bk section p{margin:0 0 12px;color:var(--mute);font-weight:600;line-height:1.45}
 .bk ol{margin:0 0 12px;padding-left:20px;line-height:1.55;font-weight:600}.bk ol a,.bk p a{color:var(--acc2);font-weight:800}
@@ -140,7 +145,7 @@
   function open() {
     style();
     const app = window.OT.app, esc = window.OT.esc, tok = get(TOK);
-    document.title = 'Backup';
+    document.title = 'Settings';
     let box = '';
     if (!tok) {
       box = `<p>Your progress is saved to a private Gist in your GitHub account after every change, and loads back when you set this up again on a new phone or after reinstalling.</p>
@@ -156,12 +161,15 @@
         <div class="row"><button class="pri" id="bknow">Back up now</button><button id="bkpull">Load from GitHub</button><button class="ghost" id="bkoff">Disconnect</button></div>`;
     }
     app.innerHTML = `<nav class="nav"><a class="logo" href="#"><b>♞</b>Opening Trainer</a><span class="pbar" style="visibility:hidden"></span><span class="navr"></span></nav>
-      <main class="bk"><h1>Backup</h1><p>Progress is stored on this device. If the app is deleted from the Home Screen, iOS deletes it too, so keep a backup.</p>
+      <main class="bk"><div class="bkh"><button class="back" id="bkback" aria-label="Back to your courses">${window.OT.ICON.back}</button><h1>Settings</h1></div>
+      <h3>Training</h3><section>${window.OT.prefsHTML()}</section>
+      <h3>Backup</h3><p style="color:var(--mute);font-weight:600;margin:0 0 10px">Progress is stored on this device. If the app is deleted from the Home Screen, iOS deletes it too, so keep a backup.</p>
       <section><h2>GitHub backup</h2>${box}</section>
       <section><h2>Backup file</h2><p>Save everything to a file (to Files, iCloud Drive or Notes), and load it back later.</p>
-        <div class="row"><button id="bkexp">Export to a file</button><button id="bkimp">Import a file</button><input type="file" id="bkfile" accept="application/json,.json" hidden></div></section>
-      <p><a href="#">‹ Back to your courses</a></p></main>`;
+        <div class="row"><button id="bkexp">Export to a file</button><button id="bkimp">Import a file</button><input type="file" id="bkfile" accept="application/json,.json" hidden></div></section></main>`;
     const $ = s => app.querySelector(s), msg = (t, bad) => { const m = $('#bkmsg'); if (m) m.innerHTML = `<span class="${bad ? 'err' : 'ok'}">${esc(t)}</span>`; };
+    $('#bkback').onclick = () => { location.hash = ''; };
+    window.OT.bindPrefs(app);
     if ($('#bkcon')) $('#bkcon').onclick = () => connect($('#bktok').value.trim(), msg);
     if ($('#bknow')) $('#bknow').onclick = () => { conflict = null; put(EDIT, Date.now()); push(); };
     if ($('#bkpull')) $('#bkpull').onclick = async () => {
@@ -207,6 +215,6 @@
     } catch (e) { window.OT.toast('That file is not a Chess Trainer backup'); }
   }
 
-  window.Backup = {open, line, pull};
+  window.Backup = {open, line, pull, alert};
   if (get(TOK)) { if (get(GID)) pull(); else schedule(1000); }
 })();
