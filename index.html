@@ -179,6 +179,7 @@ button svg,.ic{width:18px;height:18px;flex:none}
 .sq.d{background:var(--dk)}
 .sqs>.sq:nth-child(1){border-top-left-radius:var(--boardR)}.sqs>.sq:nth-child(8){border-top-right-radius:var(--boardR)}.sqs>.sq:nth-child(57){border-bottom-left-radius:var(--boardR)}.sqs>.sq:nth-child(64){border-bottom-right-radius:var(--boardR)}
 .sq.last{box-shadow:inset 0 0 0 100cqi rgba(255,226,74,.45)}
+.sq.pre{box-shadow:inset 0 0 0 100cqi rgba(70,130,255,.5)}
 .sq.sel{box-shadow:inset 0 0 0 100cqi color-mix(in srgb,var(--acc) 45%,transparent)}
 .sq.hint{box-shadow:inset 0 0 0 100cqi color-mix(in srgb,var(--acc) 35%,transparent),inset 0 0 0 .6cqi var(--acc)}
 .sq.ok{box-shadow:inset 0 0 0 100cqi rgba(76,196,106,.55)}
@@ -590,7 +591,7 @@ function viewHome() {
 }
 
 /* ---------- board ---------- */
-const B = {fen: START, orient: 'w', last: null, sel: null, tg: [], marks: {}, arrow: null, x: null};
+const B = {fen: START, orient: 'w', last: null, sel: null, tg: [], marks: {}, arrow: null, x: null, pre: null};
 const sqName = (r, f) => 'abcdefgh'[f] + (r + 1);
 const disp = sq => { const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1; return B.orient === 'w' ? {x: f, y: 7 - r} : {x: 7 - f, y: r}; };
 const pieceHTML = p => `<piece class="${NAMES[p.toLowerCase()]} ${p === p.toUpperCase() ? 'white' : 'black'}" data-g="${GLY[p.toLowerCase()]}"></piece>`;
@@ -610,7 +611,7 @@ function drawBoard(anim) {
   const pc = pieces(B.fen); let h = '';
   for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
     const f = B.orient === 'w' ? x : 7 - x, r = B.orient === 'w' ? 7 - y : y, sq = sqName(r, f), p = pc[sq];
-    const cl = ['sq', (r + f) % 2 === 0 ? 'd' : '', B.last && B.last.includes(sq) ? 'last' : '', B.sel === sq ? 'sel' : '', B.marks[sq] || '', B.tg.includes(sq) ? 'tg' + (p ? ' cap' : '') : ''].join(' ');
+    const cl = ['sq', (r + f) % 2 === 0 ? 'd' : '', B.pre && B.pre.includes(sq) ? 'pre' : B.last && B.last.includes(sq) ? 'last' : '', B.sel === sq ? 'sel' : '', B.marks[sq] || '', B.tg.includes(sq) ? 'tg' + (p ? ' cap' : '') : ''].join(' ');
     h += `<div class="${cl}" data-sq="${sq}">${p ? pieceHTML(p) : ''}${B.x === sq ? `<span class="xb">${ICON.x}</span>` : ''}${x === 0 ? `<span class="co r">${r + 1}</span>` : ''}${y === 7 ? `<span class="co f">${'abcdefgh'[f]}</span>` : ''}</div>`;
   }
   el.innerHTML = h;
@@ -683,15 +684,33 @@ function sqAt(ev) {
 }
 let drag = null;
 const canMove = () => T && !T.busy && !T.done && !T.frozen && T.g && T.view === null;
-function select(sq) { B.sel = sq; B.tg = sq ? T.g.moves({square: sq, verbose: true}).map(m => m.to) : []; drawBoard(); }
+/* premove: while the opponent is about to reply, you can already pick your next move. It is played the moment it's your turn */
+const canPre = () => T && T.busy && !T.done && !T.frozen && T.g && T.view === null && T.L && M !== 'puzzles';
+const mine = () => canPre() ? C.side : T.g.turn();
+function preTargets(sq) {
+  const f = T.g.fen().split(' '); f[1] = C.side; f[3] = '-';
+  const g = new Chess(), out = g.load(f.join(' ')) ? g.moves({square: sq, verbose: true}).map(m => m.to) : [];
+  const p = T.g.get(sq);
+  if (p && p.type === 'p') { const r = +sq[1] + (C.side === 'w' ? 1 : -1); for (const d of [-1, 1]) { const ff = sq.charCodeAt(0) + d; if (ff >= 97 && ff <= 104 && r >= 1 && r <= 8) out.push(String.fromCharCode(ff) + r); } }
+  return [...new Set(out)];
+}
+function select(sq) { B.sel = sq; B.tg = !sq ? [] : canPre() ? preTargets(sq) : T.g.moves({square: sq, verbose: true}).map(m => m.to); drawBoard(); }
+function setPre(from, to) { T.pre = [from, to]; B.pre = [from, to]; B.sel = null; B.tg = []; drawBoard(); }
+function clearPre() { if (!T || !T.pre) return false; T.pre = null; B.pre = null; drawBoard(); return true; }
+/* a move made on the board: played now on your turn, or kept as a premove during the opponent's */
+function userMove(from, to, dragged) {
+  if (canMove()) return T.onUser(from, to, dragged);
+  if (canPre() && preTargets(from).includes(to)) setPre(from, to); else drawBoard();
+}
 function bindBoard() {
   const bd = $('#bd');
   bd.addEventListener('pointerdown', ev => {
-    if (!canMove()) return;
+    if (!canMove() && !canPre()) return;
     const sq = sqAt(ev); if (!sq) return;
-    const p = T.g.get(sq);
-    if (B.sel && B.sel !== sq && !(p && p.color === T.g.turn())) { const from = B.sel; select(null); return T.onUser(from, sq); }
-    if (p && p.color === T.g.turn()) {
+    if (canPre() && clearPre()) return;  /* tapping anywhere cancels a premove */
+    const p = T.g.get(sq), own = p && p.color === mine();
+    if (B.sel && B.sel !== sq && !own) { const from = B.sel; select(null); return userMove(from, sq); }
+    if (own) {
       if (B.sel !== sq) select(sq);
       const pe = bd.querySelector(`[data-sq="${sq}"] piece`), pr = pe && pe.getBoundingClientRect();
       drag = {sq, x: ev.clientX, y: ev.clientY, pe, cx: pr ? pr.left + pr.width / 2 : ev.clientX, cy: pr ? pr.top + pr.height / 2 : ev.clientY, moved: false};
@@ -710,7 +729,7 @@ function bindBoard() {
     if (d.pe) { d.pe.classList.remove('drag'); d.pe.style.transform = ''; }
     if (!d.moved) return;
     const to = sqAt(ev);
-    if (to && to !== d.sq) { select(null); T.onUser(d.sq, to, true); }
+    if (to && to !== d.sq) { select(null); userMove(d.sq, to, true); }
   });
   bd.addEventListener('pointercancel', () => { if (drag && drag.pe) { drag.pe.classList.remove('drag'); drag.pe.style.transform = ''; } drag = null; });
 }
@@ -950,7 +969,7 @@ function mixDone() {
 function startItem() {
   if (T.mix) { C = T.mix[T.qi]; renderModes(); }
   T.tok++; clearInterval(T.clock); T.done = false; T.frozen = false; T.view = null; T.hist = [];
-  B.sel = null; B.tg = []; B.marks = {}; B.arrow = null; B.last = null; B.x = null;
+  B.sel = null; B.tg = []; B.marks = {}; B.arrow = null; B.last = null; B.x = null; B.pre = null; T.pre = null;
   $('#tl').classList.remove('on'); $('#bubble').onclick = null; setHintBtn(false); playing(false);
   if (M === 'puzzles') startPuzzle(C.quizzes[T.q[T.qi]]); else startLine(C.lines[T.q[T.qi]]);
 }
@@ -1006,8 +1025,14 @@ async function autoPlay() {
     if (clean(n.comment).text) T.notes.push(noteFor(n));
   }
   T.busy = false;
-  if (T.i >= L.nodes.length) return lineDone();
-  T.hint = 0; T.wrong = 0; prompt();
+  if (T.i >= L.nodes.length) { B.pre = T.pre = null; return lineDone(); }
+  T.hint = 0; T.wrong = 0;
+  if (T.pre) {
+    const [from, to] = T.pre; T.pre = null; B.pre = null; T.premoved = true;
+    prompt(); lineMove(from, to); T.premoved = false; return;
+  }
+  if (B.sel) select(B.sel);  /* a piece picked during the opponent's turn: show its real moves now */
+  prompt();
 }
 /* Learn explains the move you are about to play, then asks for it; Practice only asks */
 function prompt() {
@@ -1061,7 +1086,7 @@ function lineMove(from, to, dragged) {
   if (mv.san === n.san) {
     clearInterval(T.clock); $('#tl').classList.remove('on');
     playNode(n, dragged); playing(true);
-    if (M !== 'learn' && clean(n.comment).text) T.notes.push(noteFor(n));
+    if ((M !== 'learn' || T.premoved) && clean(n.comment).text) T.notes.push(noteFor(n));
     if (T.i < T.L.nodes.length) say(T.notes.join('') || `<p>Okay, ${C.side === 'w' ? 'Black' : 'White'}'s turn.</p>`);
     return autoPlay();
   }
