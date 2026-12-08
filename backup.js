@@ -45,8 +45,14 @@
   const pending = () => +(get(EDIT) || 0) > +(get(BASE) || 0);
 
   /* ---------- GitHub ---------- */
-  async function gh(path, opt = {}) {
-    const r = await fetch(API + path, {...opt, headers: {Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + get(TOK), ...(opt.body ? {'Content-Type': 'application/json'} : {})}});
+  async function gh(path, opt = {}, tries = 4) {
+    let r;
+    for (let k = 0; k < tries; k++) {
+      r = await fetch(API + path, {...opt, headers: {Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + get(TOK), ...(opt.body ? {'Content-Type': 'application/json'} : {})}});
+      /* 409: two saves reached the Gist at once; 5xx: GitHub hiccup. Wait and try again */
+      if (r.status !== 409 && r.status < 500) break;
+      await new Promise(res => setTimeout(res, 1500 * (k + 1)));
+    }
     if (r.status === 401) throw new Error('GitHub did not accept the token. It may have expired: make a new one.');
     if (r.status === 403 || r.status === 404) throw new Error('The token cannot use Gists. Make one with the "gist" box ticked.');
     if (!r.ok) throw new Error('GitHub answered ' + r.status + '. Try again later.');
@@ -101,7 +107,7 @@
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') { pull(); return; }
-    if (!pending() || !get(TOK) || !get(GID)) return;
+    if (busy || !pending() || !get(TOK) || !get(GID)) return;
     clearTimeout(timer);
     const blob = snapshot(false);
     try {
@@ -136,7 +142,7 @@
   function style() {
     if (css) return; css = true;
     const s = document.createElement('style');
-    s.textContent = `.bk{max-width:620px;margin:0 auto;padding:18px 16px calc(40px + env(safe-area-inset-bottom))}
+    s.textContent = `.bk{max-width:620px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))}
 .bkh{display:flex;align-items:center;gap:10px;margin:0 0 16px}.bkh h1{margin:0;font-size:clamp(24px,3vw,32px);font-weight:800;letter-spacing:-.02em}
 .bkh .back{background:transparent;border:0;padding:6px;min-height:40px;color:var(--ink);display:flex}.bkh .back svg{width:24px;height:24px}
 .bk h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:22px 0 8px}
@@ -173,7 +179,7 @@
       <main class="bk"><div class="bkh"><button class="back" id="bkback" aria-label="Back to your courses">${window.OT.ICON.back}</button><h1>Settings</h1></div>
       <h3>Training</h3><section>${window.OT.prefsHTML()}</section>
       <h3>Your own courses</h3><p style="color:var(--mute);font-weight:600;margin:0 0 10px">Courses you add here stay on this device and in your private backup. They are never put on the public site.</p>
-      <section>${mine.length ? mine.map((c, i) => `<div class="opt"><span>${esc(c.title)} <small style="color:var(--mute)">· ${c.side === 'b' ? 'Black' : 'White'}${c.chapters ? ` · ${c.chapters.length} chapters` : ''}</small></span><button class="ghost" data-rm="${i}">Remove</button></div>`).join('') : '<p style="margin:0 0 12px">No courses of your own yet.</p>'}
+      <section>${mine.length ? mine.map((c, i) => `<div class="opt"><span>${esc(c.title)} <small style="color:var(--mute)">· ${c.side === 'b' ? 'Black' : 'White'}${c.chapters ? ` · ${c.chapters.length} chapter${c.chapters.length === 1 ? '' : 's'}` : ''}</small></span><button class="ghost" data-rm="${i}">Remove</button></div>`).join('') : '<p style="margin:0 0 12px">No courses of your own yet.</p>'}
         <div id="cform"></div><div class="row" style="margin-top:10px"><button id="cadd">Add a course file</button><input type="file" id="cfile" accept=".pgn,.json,application/json" hidden></div></section>
       <h3>Backup</h3><p style="color:var(--mute);font-weight:600;margin:0 0 10px">Progress is stored on this device. If the app is deleted from the Home Screen, iOS deletes it too, so keep a backup.</p>
       <section><h2>GitHub backup</h2>${box}</section>

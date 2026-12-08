@@ -251,8 +251,8 @@ piece.drag{z-index:9;transition:none!important;scale:1.08}
 <div id="app"><p style="padding:40px 20px;color:#9c9ca8" id="boot">Loading your courses…</p></div>
 <div id="layer"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script src="backup.js?v=1796767459"></script>
-<script src="vision.js?v=1796767459"></script>
+<script src="backup.js?v=1796768811"></script>
+<script src="vision.js?v=1796768811"></script>
 <script>
 {
 const $ = (s, r = document) => r.querySelector(s);
@@ -556,7 +556,7 @@ const findAny = id => COURSES.find(x => x.id === id) || BOOKS.find(x => x.id ===
 function makeBook(src) {
   const id = src.id, chs = [];
   src.chapters.forEach((ch, k) => {
-    try { chs.push(prep({quizzes: [], notes: '', author: src.author || '', full: true, side: src.side, ...ch, id: `${id}~${k + 1}`, title: `${k + 1}. ${ch.title}`, short: ch.title, book: id, bookTitle: src.title, n: k + 1, mine: src.mine})); } catch (e) {}
+    try { chs.push(prep({quizzes: [], notes: '', author: src.author || '', full: true, side: src.side, ...ch, id: `${id}~${ch.key || k + 1}`, title: `${k + 1}. ${ch.title}`, short: ch.title, book: id, bookTitle: src.title, n: k + 1, mine: src.mine})); } catch (e) {}
   });
   COURSES.push(...chs);
   return {id, title: src.title, author: src.author || '', side: src.side, isBook: true, chapters: chs, mine: src.mine, get fb() { return chs[0].fb; }, get lines() { return chs.flatMap(c => c.lines); }};
@@ -580,7 +580,7 @@ function viewHome() {
   ${all.length > 6 ? '<div class="search"><input id="q" type="search" placeholder="Search openings or moves" aria-label="Search courses"></div>' : ''}
   <div class="grid" id="grid"></div><div id="archBox"></div>${window.Backup ? '' : `<p class="sync">${esc(syncMsg)}</p>`}</main>`;
   const card = c => { const r = counts(c); return swRow(`<article class="card ${isPaused(c) ? 'paused' : ''}" data-c="${esc(c.id)}" tabindex="0" role="link" aria-label="${esc(c.title)}">${thumb(c)}<div class="cbody">
-      <h2>${esc(c.title)}</h2><span class="cmeta">${isPaused(c) ? '<span class="badge">Paused</span>' : ''}${c.side === 'w' ? 'White' : 'Black'}${c.isBook ? ` · ${c.chapters.length} chapters` : ''} · ${r.learned}/${r.total} lines${r.due ? ` · <span class="due">${r.due} due</span>` : ''}${c.author ? ` · ${esc(c.author)}` : ''}</span>
+      <h2>${esc(c.title)}</h2><span class="cmeta">${isPaused(c) ? '<span class="badge">Paused</span>' : ''}${c.side === 'w' ? 'White' : 'Black'}${c.isBook ? ` · ${c.chapters.length} chapter${c.chapters.length === 1 ? '' : 's'}` : ''} · ${r.learned}/${r.total} lines${r.due ? ` · <span class="due">${r.due} due</span>` : ''}${c.author ? ` · ${esc(c.author)}` : ''}</span>
       <div class="mbar" title="${r.learned} of ${r.total} lines learned"><i style="width:${(100 * r.learned / Math.max(1, r.total)).toFixed(1)}%"></i></div></div>${ICON.right}</article>`,
       isArch(c) ? `${ICON.restore}Restore` : `${ICON.archive}Archive`, `Delete${ICON.trash}`, `data-id="${esc(c.id)}"`, '', '',
       `<button data-a="0" style="background:${AMBER}">${isPaused(c) ? ICON.play + 'Resume' : ICON.pause + 'Pause'}</button><button data-a="1" style="background:${RED}">${ICON.trash}Delete</button>`); };
