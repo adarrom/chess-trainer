@@ -544,6 +544,13 @@ function pieces(fen) {
 }
 function drawBoard(anim) {
   const el = $('#sqs'); if (!el) return;
+  /* pieces caught mid-slide or mid-fade: remember where they are on screen, so the rebuild doesn't make them jump */
+  const live = {};
+  if (!reduce) el.querySelectorAll('piece:not(.ghost)').forEach(p => {
+    const an = p.getAnimations(); if (!an.length) return;
+    const r = p.getBoundingClientRect();
+    live[p.parentElement.dataset.sq] = {x: r.left, y: r.top, o: +getComputedStyle(p).opacity, t: Math.max(...an.map(a => +a.currentTime || 0))};
+  });
   const pc = pieces(B.fen); let h = '';
   for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
     const f = B.orient === 'w' ? x : 7 - x, r = B.orient === 'w' ? 7 - y : y, sq = sqName(r, f), p = pc[sq];
@@ -556,37 +563,52 @@ function drawBoard(anim) {
     const a = disp(B.arrow[0]), b = disp(B.arrow[1]), dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
     svg.innerHTML = `<defs><marker id="ah" markerWidth="3.2" markerHeight="3.2" refX="1.6" refY="1.6" orient="auto"><path d="M0,0 L3.2,1.6 L0,3.2 z" fill="#15b06d"/></marker></defs><line x1="${a.x + .5}" y1="${a.y + .5}" x2="${b.x + .5 - dx / L * .42}" y2="${b.y + .5 - dy / L * .42}" stroke="#15b06d" stroke-width=".2" stroke-linecap="round" opacity=".8" marker-end="url(#ah)"/>`;
   } else svg.innerHTML = '';
-  if (anim && anim.from && !reduce) morph(el, anim.from);
-  else if (anim && !reduce) {
-    const pe = el.querySelector(`[data-sq="${anim[1]}"] piece`);
-    if (pe) { const a = disp(anim[0]), b = disp(anim[1]); pe.style.transform = `translate(${(a.x - b.x) * 100}%,${(a.y - b.y) * 100}%)`; pe.getBoundingClientRect(); pe.style.transition = 'transform .22s cubic-bezier(.2,.7,.3,1)'; pe.style.transform = ''; }
+  const done = new Set();
+  if (anim && anim.from && !reduce) morph(el, anim.from, live, done);
+  else if (anim && !reduce) { const pe = el.querySelector(`[data-sq="${anim[1]}"] piece`); if (pe) { slide(el, pe, anim[0], live, .22, 'cubic-bezier(.2,.7,.3,1)'); done.add(anim[1]); } }
+  for (const sq in live) {  /* a plain redraw during an animation: let it finish from where it is */
+    if (done.has(sq)) continue;
+    const pe = el.querySelector(`[data-sq="${sq}"] piece`); if (!pe) continue;
+    const left = Math.max(.08, .3 - live[sq].t / 1000);
+    slide(el, pe, sq, live, left, MORPH);
+    if (live[sq].o < 1) fade(pe, live[sq].o, left);
   }
   fixPieces();
 }
 /* stepping through moves: slide every piece that moved, fade out pieces that left, fade in pieces that came back */
 const MORPH = 'cubic-bezier(.25,.8,.35,1)';
-function morph(el, oldFen) {
+/* move piece pe (now drawn on its new square) so it starts where the piece on square `from` is: its live position if it was still moving */
+function slide(el, pe, from, live, dur, ease) {
+  const r1 = pe.getBoundingClientRect();
+  let dx, dy;
+  if (live[from]) { dx = live[from].x - r1.left; dy = live[from].y - r1.top; }
+  else { const a = el.querySelector(`[data-sq="${from}"]`).getBoundingClientRect(), b = pe.parentElement.getBoundingClientRect(); dx = a.left - b.left; dy = a.top - b.top; }
+  if (Math.abs(dx) < .5 && Math.abs(dy) < .5) return;
+  pe.style.zIndex = 4; pe.style.transition = 'none'; pe.style.transform = `translate(${dx}px,${dy}px)`; pe.getBoundingClientRect();
+  pe.style.transition = `transform ${dur}s ${ease}`; pe.style.transform = '';
+  pe.addEventListener('transitionend', () => { pe.style.zIndex = ''; }, {once: true});
+}
+function fade(pe, from, dur) {
+  pe.style.opacity = from; pe.getBoundingClientRect(); pe.style.transition = (pe.style.transition ? pe.style.transition + ',' : '') + `opacity ${dur}s ease`; pe.style.opacity = '';
+}
+function morph(el, oldFen, live, done) {
   const a = pieces(oldFen), b = pieces(B.fen), gone = [], came = [];
   for (const sq in a) if (a[sq] !== b[sq]) gone.push(sq);
   for (const sq in b) if (a[sq] !== b[sq]) came.push(sq);
   const dist = (p, q) => Math.hypot(p.charCodeAt(0) - q.charCodeAt(0), p[1] - q[1]);
   for (const to of came) {
     const pe = el.querySelector(`[data-sq="${to}"] piece`); if (!pe) continue;
+    done.add(to);
     const from = gone.filter(sq => a[sq] === b[to]).sort((p, q) => dist(p, to) - dist(q, to))[0];
-    if (from) {
-      gone.splice(gone.indexOf(from), 1);
-      const s0 = disp(from), s1 = disp(to);
-      pe.style.zIndex = 4; pe.style.transform = `translate(${(s0.x - s1.x) * 100}%,${(s0.y - s1.y) * 100}%)`; pe.getBoundingClientRect();
-      pe.style.transition = `transform .3s ${MORPH}`; pe.style.transform = '';
-      pe.addEventListener('transitionend', () => { pe.style.zIndex = ''; }, {once: true});
-    } else {
-      pe.style.opacity = 0; pe.getBoundingClientRect(); pe.style.transition = 'opacity .3s ease'; pe.style.opacity = '';
-    }
+    if (from) { gone.splice(gone.indexOf(from), 1); slide(el, pe, from, live, .3, MORPH); }
+    else fade(pe, 0, .3);
   }
   for (const sq of gone) {
     const cell = el.querySelector(`[data-sq="${sq}"]`); if (!cell) continue;
     cell.insertAdjacentHTML('beforeend', pieceHTML(a[sq]));
-    const g = cell.lastElementChild; g.style.zIndex = 1; g.getBoundingClientRect();
+    const g = cell.lastElementChild; g.classList.add('ghost'); g.style.zIndex = 1;
+    if (live[sq]) g.style.transform = `translate(${live[sq].x - g.getBoundingClientRect().left}px,${live[sq].y - g.getBoundingClientRect().top}px)`;
+    g.style.opacity = live[sq] ? live[sq].o : 1; g.getBoundingClientRect();
     g.style.transition = 'opacity .3s ease'; g.style.opacity = 0;
     setTimeout(() => g.remove(), 320);
   }
