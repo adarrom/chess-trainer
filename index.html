@@ -262,8 +262,8 @@ piece.drag{z-index:9;transition:none!important;scale:1.08}
 <div id="app"><p style="padding:40px 20px;color:#9c9ca8" id="boot">Loading your courses…</p></div>
 <div id="layer"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script src="backup.js?v=1796805476"></script>
-<script src="vision.js?v=1796805476"></script>
+<script src="backup.js?v=1796857184"></script>
+<script src="vision.js?v=1796857184"></script>
 <script>
 {
 const $ = (s, r = document) => r.querySelector(s);
@@ -821,7 +821,7 @@ function openCourse(c, mix) {
     </aside>
   </div>`;
   $('#back').onclick = () => { location.hash = C && C.book && !MIX ? C.book : (MIXB || ''); };
-  $('#lpick').onclick = e => { e.stopPropagation(); if (!MIX) linePicker(); };
+  $('#lpick').onclick = e => { e.stopPropagation(); linePicker(); };
   $('#set').onclick = e => { e.stopPropagation(); settings(); };
   $('#modeBtn').onclick = e => { e.stopPropagation(); if (!MIX) modeSheet($('#rgrp'), true); };
   $('#mname').onclick = e => { e.stopPropagation(); if (!MIX) modeSheet($('#mname')); };
@@ -927,7 +927,13 @@ function linePicker() {
     const t = e.target.closest('[data-tog]'); if (t) { e.stopPropagation(); return toggle(C.lines[+t.dataset.tog]); }
     const b = e.target.closest('[data-l]'); if (!b) return; const l = C.lines[+b.dataset.l];
     if (archived(C, l)) return toggle(l);
-    closeLayer(); startMode(stat(C, l) === 'new' ? 'learn' : (M === 'learn' ? 'practice' : M), l.i);
+    closeLayer();
+    /* in mixed Practice: a known line is played next in the queue; a new one opens its course to learn it */
+    if (MIX && T && T.mix) {
+      if (stat(C, l) !== 'new') { T.q.splice(T.qi, 0, l.i); T.mix.splice(T.qi, 0, C); return startItem(); }
+      const c = C; history.replaceState(null, '', location.pathname + location.search + '#' + c.id); openCourse(c); return startMode('learn', l.i);
+    }
+    startMode(stat(C, l) === 'new' ? 'learn' : (M === 'learn' ? 'practice' : M), l.i);
   };
 }
 /* the mode menu, as on the toolbar's controller button: one row per mode, then the training depth */
