@@ -1,5 +1,14 @@
 [
  {
+  "id": "accelerated-dragon-course",
+  "title": "Accelerated Dragon",
+  "author": "GM Igor Smirnov",
+  "videoTitle": "Accelerated Dragon Explained in 15 Minutes [Chess Opening Crash Course]",
+  "video": "https://youtu.be/Lheuxix6yj0",
+  "side": "b",
+  "quizzes": 17
+ },
+ {
   "id": "alapin-course",
   "title": "Alapin Sicilian (1.e4 c5 2.c3)",
   "author": "GM Igor Smirnov",
