@@ -184,7 +184,8 @@
       <h3>Backup</h3><p style="color:var(--mute);font-weight:600;margin:0 0 10px">Progress is stored on this device. If the app is deleted from the Home Screen, iOS deletes it too, so keep a backup.</p>
       <section><h2>GitHub backup</h2>${box}</section>
       <section><h2>Backup file</h2><p>Save everything to a file (to Files, iCloud Drive or Notes), and load it back later.</p>
-        <div class="row"><button id="bkexp">Export to a file</button><button id="bkimp">Import a file</button><input type="file" id="bkfile" accept="application/json,.json" hidden></div></section></main>`;
+        <div class="row"><button id="bkexp">Export to a file</button><button id="bkimp">Import a file</button><input type="file" id="bkfile" accept="application/json,.json" hidden></div></section>
+      <p class="vpinfo" style="color:var(--mute);font-size:12px;text-align:center;margin-top:24px">${esc(window.OT.vpInfo ? window.OT.vpInfo() : '')}</p></main>`;
     const $ = s => app.querySelector(s), msg = (t, bad) => { const m = $('#bkmsg'); if (m) m.innerHTML = `<span class="${bad ? 'err' : 'ok'}">${esc(t)}</span>`; };
     $('#bkback').onclick = () => { location.hash = ''; };
     window.OT.bindPrefs(app);

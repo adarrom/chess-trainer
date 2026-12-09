@@ -262,8 +262,8 @@ piece.drag{z-index:9;transition:none!important;scale:1.08}
 <div id="app"><p style="padding:40px 20px;color:#9c9ca8" id="boot">Loading your courses…</p></div>
 <div id="layer"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script src="backup.js?v=1796859703"></script>
-<script src="vision.js?v=1796859703"></script>
+<script src="backup.js?v=1796860609"></script>
+<script src="vision.js?v=1796860609"></script>
 <script>
 {
 const $ = (s, r = document) => r.querySelector(s);
@@ -277,6 +277,22 @@ const LS = 'opening-trainer:v1', LSO = 'opening-trainer:opts2';
 const SKINS = {a: 'Midnight', b: 'Club green', c: 'Paper', d: 'Walnut', e: 'Coral ice'};
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const app = $('#app'), layer = $('#layer');
+/* iOS Home Screen apps can come back from a link (the video's Safari sheet) with the page shrunk to the
+   sheet's toolbar height and pinned to the bottom, so the whole screen sits lower. Nudge the viewport
+   meta so WebKit measures the screen again, whenever the app is shown or resized. */
+const VP = {log: []};
+function fixViewport(why) {
+  const m = document.querySelector('meta[name=viewport]'); if (!m || (why === 'resize' && Date.now() - (VP.at || 0) < 800)) return;
+  VP.at = Date.now();
+  const c = m.content.replace(/, height=device-height$/, '');
+  VP.log.push(why + ' ' + innerHeight); if (VP.log.length > 6) VP.log.shift();
+  m.content = c + ', height=device-height';
+  requestAnimationFrame(() => { m.content = c; window.scrollTo(0, 0); });
+}
+addEventListener('pageshow', () => fixViewport('show'));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { fixViewport('back'); setTimeout(() => fixViewport('back+'), 400); } });
+addEventListener('resize', () => { clearTimeout(VP.t); VP.t = setTimeout(() => fixViewport('resize'), 150); });
+const vpInfo = () => { const v = window.visualViewport; return `Screen ${screen.width}×${screen.height} · page ${innerWidth}×${innerHeight}` + (v ? ` · view ${Math.round(v.height)} @${Math.round(v.offsetTop)}` : '') + ` · ${VP.log.join(', ')}`; };
 const sv = (d, w = 2) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const ICON = {
   learn: sv('<path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2z"/><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/>'),
@@ -1291,7 +1307,7 @@ function bindPrefs(root) {
   root.querySelector('#o-speed').onchange = e => { O.speed = e.target.value; saveOpts(); };
 }
 const lineCount = c => { if (c.chapters) return c.chapters.reduce((s, ch) => s + lineCount({...ch, side: c.side}), 0); try { return buildLines(parsePGN(c.pgn).root, c.side, c.essentials).lines.length; } catch (e) { return 0; } };
-window.OT = {app, esc, pieceHTML, ICON, courses: () => listed(), toast, prefsHTML, bindPrefs, lineCount};
+window.OT = {app, esc, pieceHTML, ICON, courses: () => listed(), toast, prefsHTML, bindPrefs, lineCount, vpInfo};
 boot();
 }
 </script>
