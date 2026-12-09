@@ -142,7 +142,7 @@
   function style() {
     if (css) return; css = true;
     const s = document.createElement('style');
-    s.textContent = `.bk{max-width:620px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))}
+    s.textContent = `.bk{max-width:620px;margin:0 auto;padding:calc(18px + min(env(safe-area-inset-top),64px)) 16px calc(40px + env(safe-area-inset-bottom))}
 .bkh{display:flex;align-items:center;gap:10px;margin:0 0 16px}.bkh h1{margin:0;font-size:clamp(24px,3vw,32px);font-weight:800;letter-spacing:-.02em}
 .bkh .back{background:transparent;border:0;padding:6px;min-height:40px;color:var(--ink);display:flex}.bkh .back svg{width:24px;height:24px}
 .bk h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:22px 0 8px}

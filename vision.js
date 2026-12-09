@@ -219,7 +219,7 @@ window.Vision = (() => {
 
   /* ---------- styles ---------- */
   const CSS = `
-.vis{max-width:640px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(40px + env(safe-area-inset-bottom))}
+.vis{max-width:640px;margin:0 auto;padding:calc(14px + min(env(safe-area-inset-top),64px)) 14px calc(40px + env(safe-area-inset-bottom))}
 .vhead{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .vhead .back{background:transparent;border:0;padding:6px;min-height:36px}
 .vhead h1{margin:0;font-size:26px;letter-spacing:-.02em;font-weight:800;flex:1}
@@ -243,7 +243,7 @@ window.Vision = (() => {
 .vlv b{display:block;font-size:15px}.vlv small{display:block;color:var(--mute);font-weight:600;font-size:12.5px}
 .vlv:disabled{opacity:.45;cursor:default}
 .vst{letter-spacing:1px;font-size:15px;color:var(--mute);white-space:nowrap}.vst .on{color:#f5b82e}
-.vplay{max-width:560px;margin:0 auto;min-height:100svh;display:flex;flex-direction:column;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom))}
+.vplay{max-width:560px;margin:0 auto;min-height:100svh;display:flex;flex-direction:column;gap:10px;padding:calc(10px + min(env(safe-area-inset-top),64px)) 12px calc(24px + env(safe-area-inset-bottom))}
 .vtop{display:flex;align-items:center;gap:12px}
 .vtop .x{background:transparent;border:0;padding:6px;min-height:36px;font-size:20px;color:var(--mute)}
 .vprog{flex:1;height:10px;border-radius:10px;background:var(--track);overflow:hidden}.vprog i{display:block;height:100%;background:var(--ok);border-radius:10px;transition:width .3s}

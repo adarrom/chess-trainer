@@ -245,10 +245,10 @@ piece.drag{z-index:9;transition:none!important;scale:1.08}
 .modal.notes{width:min(640px,calc(100vw - 24px))}
 .modal.notes h3{margin:16px 0 6px}
 @media(max-width:900px){
-  :root{--bs:min(calc(100vw - 20px),calc(100svh - 324px - env(safe-area-inset-top)),640px)}
-  .lib{padding-top:calc(24px + env(safe-area-inset-top))}
+  :root{--bs:min(calc(100vw - 20px),calc(100svh - 324px - min(env(safe-area-inset-top),64px)),640px)}
+  .lib{padding-top:calc(24px + min(env(safe-area-inset-top),64px))}
   .nav{display:none}
-  .stage{grid-template-columns:var(--bs);grid-template-rows:auto minmax(120px,1fr) auto auto auto;grid-template-areas:"head" "coach" "board" "tl" "tbar";gap:8px;padding:calc(10px + env(safe-area-inset-top)) 10px calc(40px + env(safe-area-inset-bottom));height:100svh}
+  .stage{grid-template-columns:var(--bs);grid-template-rows:auto minmax(120px,1fr) auto auto auto;grid-template-areas:"head" "coach" "board" "tl" "tbar";gap:8px;padding:calc(10px + min(env(safe-area-inset-top),64px)) 10px calc(40px + env(safe-area-inset-bottom));height:100svh}
   .side{display:contents}
   .shead{grid-area:head}.coach{grid-area:coach;height:auto;flex:none;min-height:0}.tl{grid-area:tl}.tbar{grid-area:tbar}
   .side>.modes{display:none}
@@ -262,8 +262,8 @@ piece.drag{z-index:9;transition:none!important;scale:1.08}
 <div id="app"><p style="padding:40px 20px;color:#9c9ca8" id="boot">Loading your courses…</p></div>
 <div id="layer"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script src="backup.js?v=1796857729"></script>
-<script src="vision.js?v=1796857729"></script>
+<script src="backup.js?v=1796859703"></script>
+<script src="vision.js?v=1796859703"></script>
 <script>
 {
 const $ = (s, r = document) => r.querySelector(s);
