@@ -244,6 +244,10 @@ piece.drag{z-index:9;transition:none!important;scale:1.08}
 .modal .wide{width:100%;min-height:48px;margin-top:6px}
 .modal.notes{width:min(640px,calc(100vw - 24px))}
 .modal.notes h3{margin:16px 0 6px}
+.modal.notes{padding-top:0}
+.modal.notes h2{padding-right:48px;margin-top:22px}
+.modal .mx{position:sticky;top:10px;float:right;margin:10px -8px 0 0;z-index:2;width:40px;height:40px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;padding:0;font-size:17px;background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+.modal .mfoot{position:sticky;bottom:-22px;margin:12px -22px -22px;padding:10px 22px calc(14px + env(safe-area-inset-bottom));background:var(--pop);border-top:1px solid var(--line)}
 @media(max-width:900px){
   :root{--bs:min(calc(100vw - 20px),calc(100svh - 324px - min(env(safe-area-inset-top),64px)),640px)}
   .lib{padding-top:calc(24px + min(env(safe-area-inset-top),64px))}
@@ -262,8 +266,8 @@ piece.drag{z-index:9;transition:none!important;scale:1.08}
 <div id="app"><p style="padding:40px 20px;color:#9c9ca8" id="boot">Loading your courses…</p></div>
 <div id="layer"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script src="backup.js?v=1796860609"></script>
-<script src="vision.js?v=1796860609"></script>
+<script src="backup.js?v=1796932617"></script>
+<script src="vision.js?v=1796932617"></script>
 <script>
 {
 const $ = (s, r = document) => r.querySelector(s);
@@ -1001,10 +1005,11 @@ function md(s) {
   return out.join('');
 }
 function about() {
-  layer.innerHTML = `<div class="veil" id="veil"></div><div class="modal notes" role="dialog" aria-modal="true"><h2>${esc(C.title)}</h2>
+  layer.innerHTML = `<div class="veil" id="veil"></div><div class="modal notes" role="dialog" aria-modal="true"><button class="mx" id="m-x" aria-label="Close">✕</button><h2>${esc(C.title)}</h2>
     ${vids(C).length ? vids(C).map(v => `<p class="meta">${esc(v.author || '')}${v.title ? ': ' : ''}<a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.title || 'watch the video')}</a></p>`).join('') : `<p class="meta">${esc(C.author || '')}${C.videoTitle ? ': ' + esc(C.videoTitle) : ''}</p>`}
-    ${md(C.notes || '')}<button class="pri wide" id="m-close">Close</button></div>`;
-  $('#veil').onclick = closeLayer; $('#m-close').onclick = closeLayer;
+    ${md(C.notes || '')}<div class="mfoot"><button class="pri wide" id="m-close">Close</button></div></div>`;
+  $('#veil').onclick = closeLayer; $('#m-close').onclick = closeLayer; $('#m-x').onclick = closeLayer;
+  document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { closeLayer(); document.removeEventListener('keydown', esc); } });
 }
 function depthModal(then) {
   const ess = C.lines.filter(l => l.essential).length;
