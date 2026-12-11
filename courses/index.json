@@ -43,5 +43,14 @@
   "video": "https://youtu.be/-kC7psyKG0s",
   "side": "w",
   "quizzes": 36
+ },
+ {
+  "id": "vienna-course",
+  "title": "Vienna Game (1.e4 e5 2.Nc3)",
+  "author": "Nick Risko",
+  "videoTitle": "The Vienna Game | Chess Openings Explained",
+  "video": "https://www.youtube.com/watch?v=6QQ5sw-SgNw",
+  "side": "w",
+  "quizzes": 24
  }
 ]
